@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/*
+ * Sistema visual — YPF, tema oscuro.
+ *
+ * Colores de marca tomados de ypf.com: azul #0063be (acento único) y su
+ * celeste #7dcae8 (solo para texto/indicadores sobre fondo oscuro).
+ * 2 tipografías: Barlow Condensed (títulos) + Barlow (texto). Ambas son
+ * libres y de la familia "DIN-like", la tipografía de la marca.
+ * Grilla: múltiplos de 8 px. Todos los pares texto/fondo pasan WCAG AA
+ * (contraste entre paréntesis).
+ */
+@theme inline {
+  --font-sans: var(--font-barlow);
+  --font-display: var(--font-barlow-condensed);
+
+  /* Neutros: azul noche */
+  --color-canvas: #0a1220;        /* fondo de la app */
+  --color-surface: #111b2d;       /* tarjetas, header */
+  --color-subtle: #18253c;        /* hover, chips neutros */
+  --color-line: #22314d;          /* bordes suaves */
+  --color-line-strong: #5d6e8c;   /* bordes de inputs (3.3:1, WCAG 1.4.11) */
+  --color-ink: #eef2f8;           /* texto principal (16.7:1) */
+  --color-ink-muted: #c9d2e0;     /* (11.3:1) */
+  --color-ink-soft: #a4b0c4;      /* secundario (7.9:1) */
+  --color-ink-faint: #9aa6bb;     /* metadatos (7:1; 4.6:1 sobre vidrio delante de la luz más fuerte) */
+
+  /* Acento único: azul YPF */
+  --color-accent: #0063be;        /* botones primarios (texto blanco 6:1) */
+  --color-accent-hover: #0451dd;
+  --color-accent-soft: #0e2a4d;   /* selección */
+  --color-accent-text: #7dcae8;   /* celeste YPF: sección activa, links, foco (10:1) */
+
+  /* Estados de tarea: gris, azul, amarillo, verde, rojo (tintes oscuros) */
+  --color-st-pendiente-bg: #1e2a40;   --color-st-pendiente: #c9d2e0;
+  --color-st-progreso-bg: #0d2c50;    --color-st-progreso: #9fcdf6;
+  --color-st-revision-bg: #382a0a;    --color-st-revision: #f3d27e;
+  --color-st-aprobada-bg: #10331e;    --color-st-aprobada: #93dfad;
+  --color-st-rechazada-bg: #3b1616;   --color-st-rechazada: #f6a8a2;
+  --color-danger: #ff8f86;            /* texto de error / acciones destructivas (7.8:1) */
+  --color-danger-solid: #c2372e;      /* badge "Atrasada", avisos de error (blanco 5.4:1) */
+  --color-danger-soft: #2a1515;
+  --color-success: #1d7a43;           /* botón Aprobar (blanco 5.4:1) */
+  --color-success-hover: #186838;
+
+  --radius-card: 1rem;     /* 16px */
+  --radius-field: 0.5rem;  /* 8px: botones e inputs, rectos y firmes */
+}
+
+:root {
+  color-scheme: dark; /* controles nativos (fecha, select, scroll) en oscuro */
+}
+
+@layer base {
+  /* La fuente va en <body>: ahí se definen las variables de next/font. */
+  body {
+    @apply bg-canvas font-sans text-ink;
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: #ffffff;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent-text);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /*
+   * Glassmorfismo (valores de referencia: insightsure.onrender.com, tema oscuro).
+   * Paneles medio transparentes: dejan ver el fondo de luces azul/celeste YPF,
+   * desenfocado y saturado. Un reflejo de luz arriba y un borde blanco al 10 %
+   * marcan el canto del vidrio. Opacidad mínima calculada para que todo el
+   * texto mantenga contraste AA aun delante de la luz más fuerte.
+   */
+  .glass {
+    background-color: rgb(17 27 45 / 0.42);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 42%);
+    border: 1px solid rgb(255 255 255 / 0.1);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.12),
+      0 20px 44px -18px rgb(0 0 0 / 0.75);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+  }
+  .glass-strong {
+    background-color: rgb(17 27 45 / 0.78);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 30%);
+    border: 1px solid rgb(255 255 255 / 0.12);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.12),
+      0 28px 64px -24px rgb(0 0 0 / 0.85);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+  }
+  /* Header y barra inferior: el contenido se ve pasar por detrás al hacer scroll */
+  .glass-bar {
+    background-color: rgb(10 18 32 / 0.35);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.01));
+    border-color: rgb(255 255 255 / 0.1);
+    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 12px 32px -20px rgb(0 0 0 / 0.8);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+  }
+  /* Campos sobre vidrio */
+  .glass-field {
+    background-color: rgb(255 255 255 / 0.05);
+  }
+
+  /* Títulos de página: condensada, firme */
+  .display {
+    @apply font-display text-4xl leading-[1.05] font-semibold tracking-[0.005em] text-ink sm:text-5xl;
+  }
+  /* Etiquetas chicas: mayúsculas espaciadas (secciones, estados, metadatos) */
+  .eyebrow {
+    @apply text-xs leading-snug font-semibold tracking-[0.12em] text-ink-soft uppercase;
+  }
+}
+
+/*
+ * "Reducir transparencia" (en Windows lo activa apagar "Efectos de transparencia",
+ * que suele venir apagado por rendimiento): los paneles se vuelven más opacos
+ * para mejorar la lectura, pero mantienen el vidrio para no perder el estilo.
+ */
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background-color: rgb(17 27 45 / 0.7);
+  }
+  .glass-bar {
+    background-color: rgb(10 18 32 / 0.65);
+  }
+  .glass-strong {
+    background-color: rgb(17 27 45 / 0.9);
+  }
+}
