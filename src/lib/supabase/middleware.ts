@@ -24,10 +24,11 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // IMPORTANTE: getUser() valida el JWT contra Supabase y refresca la sesión.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims() refresca la sesión si venció y verifica la firma del JWT
+  // localmente con la clave pública del proyecto (ES256, JWKS cacheado):
+  // sin viaje al servidor de Auth en cada pedido.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? { id: data.claims.sub } : null;
 
   const { pathname } = request.nextUrl;
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));

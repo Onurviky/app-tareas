@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ClipboardCheck } from "lucide-react";
+import { Logo } from "@/components/layout/logo";
 import { Reveal } from "@/components/kit/reveal";
 import { LoginForm } from "./login-form";
 
@@ -16,9 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main id="contenido" className="flex min-h-dvh items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm space-y-8">
         <Reveal className="flex flex-col items-center text-center">
-          <span className="mb-6 flex size-14 items-center justify-center rounded-field bg-accent text-white shadow-[0_12px_40px_-12px_rgb(0_99_190/0.9)]">
-            <ClipboardCheck className="size-5" aria-hidden />
-          </span>
+          <Logo className="mb-6 size-16 drop-shadow-[0_10px_28px_rgb(31_111_229/0.6)]" />
           <h1 className="display">Ingresá a Tareas</h1>
           <p className="mt-2 text-xs font-semibold tracking-[0.16em] text-accent-text uppercase">YPF · Operaciones</p>
           <p className="mt-4 text-sm text-ink-soft">Con el email y la contraseña que te dio tu jefe.</p>

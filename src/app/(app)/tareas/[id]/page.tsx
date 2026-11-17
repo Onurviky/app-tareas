@@ -6,6 +6,8 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { OverdueBadge, PriorityLabel, StatusBadge } from "@/components/kit/task-bits";
 import { formatDateTime, formatDeadline, isOverdue } from "@/lib/tasks";
+import { thumbPathFor } from "@/lib/images";
+import { loadTaskDetail } from "@/lib/task-detail";
 import { TaskActions } from "./task-actions";
 import { SubmissionCard, type SubmissionView } from "./submission-card";
 
@@ -17,51 +19,41 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const supabase = await createClient();
-  const { data: task } = await supabase.from("tasks").select("*").eq("id", id).maybeSingle();
-  if (!task) notFound(); // no existe o RLS no la deja ver
+  // 1 consulta: tarea + entregas + fotos + revisiones + historial + nombres (RLS aplica igual).
+  const detail = await loadTaskDetail(supabase, id);
+  if (!detail) notFound(); // no existe o RLS no la deja ver
+  const { task, submissions: subs, history, names: nameObj } = detail;
+  const names = new Map(Object.entries(nameObj));
 
-  const [{ data: subs }, { data: people }, { data: history }] = await Promise.all([
-    supabase.from("task_submissions").select("*").eq("task_id", id).order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id, nombre"),
-    supabase.from("task_history").select("*").eq("task_id", id).order("created_at", { ascending: false }),
-  ]);
-  const subIds = (subs ?? []).map((s) => s.id);
-  const [{ data: photos }, { data: reviews }] = subIds.length
-    ? await Promise.all([
-        supabase.from("submission_photos").select("*").in("submission_id", subIds).order("created_at"),
-        supabase.from("task_reviews").select("*").in("submission_id", subIds),
-      ])
-    : [{ data: [] }, { data: [] }];
-
-  // Bucket privado: cada foto se sirve con una signed URL de 1 hora.
-  const paths = (photos ?? []).map((p) => p.storage_path);
+  // 1 consulta más: signed URLs (bucket privado, 1 hora) de fotos y miniaturas a la vez.
+  const photos = subs.flatMap((s) => s.photos);
+  const paths = photos.map((p) => p.storage_path);
+  const thumbs = paths.map(thumbPathFor);
   const { data: signed } = paths.length
-    ? await supabase.storage.from("evidencias").createSignedUrls(paths, 3600)
-    : { data: [] as { path: string | null; signedUrl: string }[] };
-  const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
-  const names = new Map((people ?? []).map((p) => [p.id, p.nombre]));
+    ? await supabase.storage.from("evidencias").createSignedUrls([...paths, ...thumbs], 3600)
+    : { data: [] as { path: string | null; signedUrl: string; error: string | null }[] };
+  const urlByPath = new Map((signed ?? []).filter((x) => !x.error && x.signedUrl).map((x) => [x.path, x.signedUrl]));
 
-  const submissions: SubmissionView[] = (subs ?? []).map((s, i, arr) => {
-    const review = (reviews ?? []).find((r) => r.submission_id === s.id) ?? null;
-    return {
-      id: s.id,
-      numero: arr.length - i,
-      comentario: s.comentario,
-      createdAt: s.created_at,
-      empleado: names.get(s.empleado_id) ?? "Empleado",
-      photos: (photos ?? [])
-        .filter((p) => p.submission_id === s.id)
-        .map((p) => ({ id: p.id, url: urlByPath.get(p.storage_path) ?? null, createdAt: p.created_at })),
-      review: review
-        ? {
-            resultado: review.resultado,
-            motivo: review.motivo,
-            revisor: names.get(review.revisor_id) ?? "Revisor",
-            createdAt: review.created_at,
-          }
-        : null,
-    };
-  });
+  const submissions: SubmissionView[] = subs.map((s, i, arr) => ({
+    id: s.id,
+    numero: arr.length - i,
+    comentario: s.comentario,
+    createdAt: s.created_at,
+    empleado: names.get(s.empleado_id) ?? "Empleado",
+    photos: s.photos.map((p) => {
+      const url = urlByPath.get(p.storage_path) ?? null;
+      // Las fotos subidas antes de las miniaturas no tienen versión chica: se usa la grande.
+      return { id: p.id, url, thumbUrl: urlByPath.get(thumbPathFor(p.storage_path)) ?? url, createdAt: p.created_at };
+    }),
+    review: s.review
+      ? {
+          resultado: s.review.resultado,
+          motivo: s.review.motivo,
+          revisor: names.get(s.review.revisor_id) ?? "Revisor",
+          createdAt: s.review.created_at,
+        }
+      : null,
+  }));
 
   const latest = submissions[0] ?? null;
   const lastRejection = task.estado === "rechazada" ? latest?.review : null;

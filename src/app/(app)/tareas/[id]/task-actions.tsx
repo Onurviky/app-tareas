@@ -10,7 +10,12 @@ import { Modal } from "@/components/kit/modal";
 import { useToast } from "@/components/kit/toast";
 import type { TaskStatus, UserRole } from "@/lib/database.types";
 import { deleteTask, reviewTask, startTask } from "../actions";
-import { DeliverForm } from "./deliver-form";
+import dynamic from "next/dynamic";
+
+// Se descarga recién al tocar "Entregar trabajo": la página abre más liviana.
+const DeliverForm = dynamic(() => import("./deliver-form").then((m) => m.DeliverForm), {
+  loading: () => <p className="text-sm text-ink-soft">Abriendo formulario…</p>,
+});
 
 export function TaskActions({
   taskId,

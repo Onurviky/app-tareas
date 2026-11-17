@@ -16,12 +16,13 @@ export const HOME_BY_ROLE: Record<UserRole, string> = {
 /** Perfil del usuario logueado (cacheado por request). null si no hay sesión. */
 export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  // Firma del JWT verificada localmente (sin consultar a Auth). La sesión
+  // vencida ya la refrescó el middleware. RLS sigue validando todo en la base.
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) return null;
 
-  const { data } = await supabase.from("profiles").select("*").eq("id", user.id).single();
+  const { data } = await supabase.from("profiles").select("*").eq("id", userId).single();
   return data ?? null;
 });
 

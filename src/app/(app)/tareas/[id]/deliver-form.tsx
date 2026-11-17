@@ -7,7 +7,7 @@ import { Button } from "@/components/kit/button";
 import { Alert, Field, inputClass } from "@/components/kit/field";
 import { useToast } from "@/components/kit/toast";
 import { friendlyError } from "@/lib/errors";
-import { compressImage, extensionFor, validateImage } from "@/lib/images";
+import { compressImage, extensionFor, makeThumbnail, thumbPathFor, validateImage } from "@/lib/images";
 import { createClient } from "@/lib/supabase/client";
 
 const MAX_PHOTOS = 5;
@@ -80,19 +80,34 @@ export function DeliverForm({
     if (commentLen < MIN_COMMENT) return;
 
     const supabase = createClient();
-    const paths: string[] = [];
+    const bucket = supabase.storage.from("evidencias");
+    const uploadError = "No pudimos subir una foto. Revisá tu conexión y probá de nuevo.";
     try {
-      for (let i = 0; i < photos.length; i++) {
-        setProgress(`Preparando foto ${i + 1} de ${photos.length}…`);
+      // Se comprime cada foto (CPU, una por vez) y se larga su subida sin esperar:
+      // todas las fotos y sus miniaturas viajan en paralelo.
+      let done = 0;
+      const total = photos.length;
+      const uploads: Promise<string>[] = [];
+      for (let i = 0; i < total; i++) {
+        setProgress(`Preparando foto ${i + 1} de ${total}…`);
         const blob = await compressImage(photos[i]!.file);
-        setProgress(`Subiendo foto ${i + 1} de ${photos.length}…`);
+        const thumb = await makeThumbnail(blob);
         const path = `${taskId}/${userId}/${crypto.randomUUID()}.${extensionFor(blob)}`;
-        const { error } = await supabase.storage
-          .from("evidencias")
-          .upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false });
-        if (error) throw new Error(friendlyError({ message: error.message }, "No pudimos subir una foto. Revisá tu conexión y probá de nuevo."));
-        paths.push(path);
+        uploads.push(
+          (async () => {
+            const [main, small] = await Promise.all([
+              bucket.upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false }),
+              thumb ? bucket.upload(thumbPathFor(path), thumb, { contentType: "image/jpeg", upsert: false }) : null,
+            ]);
+            if (main.error) throw new Error(friendlyError({ message: main.error.message }, uploadError));
+            if (small?.error) console.warn("Miniatura no subida; se usará la foto grande", small.error.message);
+            setProgress(`Subiendo fotos… ${++done} de ${total}`);
+            return path;
+          })(),
+        );
       }
+      setProgress(`Subiendo fotos… 0 de ${total}`);
+      const paths = await Promise.all(uploads);
       setProgress("Enviando entrega…");
       const { error } = await supabase.rpc("submit_task", { p_task: taskId, p_comentario: comentario.trim(), p_paths: paths });
       if (error) throw new Error(friendlyError(error));

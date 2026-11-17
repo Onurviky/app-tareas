@@ -13,7 +13,7 @@ export type SubmissionView = {
   comentario: string;
   createdAt: string;
   empleado: string;
-  photos: { id: string; url: string | null; createdAt: string }[];
+  photos: { id: string; url: string | null; thumbUrl: string | null; createdAt: string }[];
   review: { resultado: "aprobada" | "rechazada"; motivo: string | null; revisor: string; createdAt: string } | null;
 };
 
@@ -40,7 +40,13 @@ export function SubmissionCard({ submission: s, highlight }: { submission: Submi
                 className="group relative block aspect-square w-full overflow-hidden rounded-field bg-subtle"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- signed URL de Supabase, sin optimizador */}
-                <img src={p.url} alt={`Foto ${i + 1} de la entrega ${s.numero}`} className="size-full object-cover" />
+                <img
+                  src={p.thumbUrl ?? p.url}
+                  alt={`Foto ${i + 1} de la entrega ${s.numero}`}
+                  loading="lazy"
+                  decoding="async"
+                  className="size-full object-cover"
+                />
                 <span className="absolute bottom-1 right-1 inline-flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-xs text-white">
                   <ZoomIn className="size-5" aria-hidden />
                   Ver

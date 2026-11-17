@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { ClipboardCheck, ClipboardPlus, CircleHelp, ListChecks, LogOut, Users } from "lucide-react";
+import { ClipboardPlus, CircleHelp, ListChecks, LogOut, Users } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { Modal } from "@/components/kit/modal";
+import { Logo } from "@/components/layout/logo";
 import type { UserRole } from "@/lib/database.types";
 import { initials, ROLE_LABEL } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
@@ -66,9 +67,7 @@ export function AppShell({
       <header className="glass-bar sticky top-0 z-30 border-b">
         <div className="mx-auto flex h-[72px] max-w-6xl items-center gap-8 px-4 sm:h-20 sm:px-6">
           <Link href="/tareas" className="flex items-center gap-3 text-ink">
-            <span className="flex size-10 items-center justify-center rounded-field bg-accent text-white">
-              <ClipboardCheck className="size-5" aria-hidden />
-            </span>
+            <Logo className="size-11 shrink-0 drop-shadow-[0_6px_16px_rgb(31_111_229/0.55)]" />
             <span className="flex flex-col leading-none">
               <span className="font-display text-2xl font-bold tracking-[0.01em]">Tareas</span>
               <span className="mt-0.5 text-[11px] font-semibold tracking-[0.16em] text-accent-text uppercase">YPF · Operaciones</span>

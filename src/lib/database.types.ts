@@ -66,6 +66,16 @@ export type TaskHistory = {
   created_at: string;
 };
 
+export type TaskDetail = {
+  task: Task;
+  submissions: (Pick<TaskSubmission, "id" | "empleado_id" | "comentario" | "created_at"> & {
+    photos: Pick<SubmissionPhoto, "id" | "storage_path" | "created_at">[];
+    review: TaskReview | null;
+  })[];
+  history: TaskHistory[];
+  names: Record<string, string>;
+};
+
 type Table<Row, Insert = Partial<Row>, Update = Partial<Row>> = {
   Row: Row;
   Insert: Insert;
@@ -89,6 +99,7 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       start_task: { Args: { p_task: string }; Returns: Task };
+      get_task_detail: { Args: { p_task: string }; Returns: TaskDetail | null };
       submit_task: { Args: { p_task: string; p_comentario: string; p_paths: string[] }; Returns: string };
       review_submission: {
         Args: { p_submission: string; p_resultado: ReviewResult; p_motivo?: string | null };
