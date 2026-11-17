@@ -88,12 +88,20 @@ function csvCell(v) {
 /** Guarda las credenciales en privado/ (nunca se suben a git). */
 export function saveCredentials(slug, rows) {
   mkdirSync(PRIVADO, { recursive: true });
-  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-  const file = join(PRIVADO, `credenciales-${slug}-${stamp}.csv`);
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
   const lines = [["nombre", "email", "rol", "contraseña_temporal"], ...rows.map((r) => [r.nombre, r.email, r.rol, r.password])];
   // BOM para que Excel abra bien los acentos
-  writeFileSync(file, "﻿" + lines.map((l) => l.map(csvCell).join(",")).join("\n"), "utf8");
-  return file;
+  const content = "﻿" + lines.map((l) => l.map(csvCell).join(",")).join("\n");
+  // Nunca pisar un archivo existente: las contraseñas no se pueden recuperar.
+  for (let n = 1; ; n++) {
+    const file = join(PRIVADO, `credenciales-${slug}-${stamp}${n > 1 ? `-${n}` : ""}.csv`);
+    try {
+      writeFileSync(file, content, { encoding: "utf8", flag: "wx" });
+      return file;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+    }
+  }
 }
 
 /** Parser CSV simple (comillas, comas o punto y coma como separador). */
