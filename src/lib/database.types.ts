@@ -14,6 +14,16 @@ export type Organization = {
   nombre: string;
   slug: string;
   activo: boolean;
+  codigo_union: string; // solo legible con service_role (los usuarios usan get_codigo_union)
+  union_activa: boolean;
+  created_at: string;
+};
+
+export type RegistroIntento = {
+  id: number;
+  ip: string;
+  tipo: "crear_empresa" | "unirse";
+  exito: boolean;
   created_at: string;
 };
 
@@ -96,7 +106,11 @@ type Table<Row, Insert = Partial<Row>, Update = Partial<Row>> = {
 export type Database = {
   public: {
     Tables: {
-      organizations: Table<Organization, Pick<Organization, "nombre" | "slug"> & Partial<Pick<Organization, "activo">>>;
+      organizations: Table<
+        Organization,
+        Pick<Organization, "nombre" | "slug"> & Partial<Pick<Organization, "activo" | "codigo_union" | "union_activa">>
+      >;
+      registro_intentos: Table<RegistroIntento, Pick<RegistroIntento, "ip" | "tipo"> & Partial<Pick<RegistroIntento, "exito">>>;
       profiles: Table<
         Profile,
         Omit<Profile, "created_at" | "activo" | "encargado_id" | "org_id"> &
@@ -116,6 +130,9 @@ export type Database = {
     Functions: {
       start_task: { Args: { p_task: string }; Returns: Task };
       get_task_detail: { Args: { p_task: string }; Returns: TaskDetail | null };
+      get_codigo_union: { Args: Record<string, never>; Returns: { codigo: string; activo: boolean }[] };
+      regenerar_codigo_union: { Args: Record<string, never>; Returns: string };
+      set_union_activa: { Args: { p_activa: boolean }; Returns: boolean };
       submit_task: { Args: { p_task: string; p_comentario: string; p_paths: string[] }; Returns: string };
       review_submission: {
         Args: { p_submission: string; p_resultado: ReviewResult; p_motivo?: string | null };

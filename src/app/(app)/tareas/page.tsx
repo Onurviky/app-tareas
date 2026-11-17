@@ -6,9 +6,9 @@ import { TaskList } from "./task-list";
 
 export const metadata: Metadata = { title: "Tareas" };
 
-export default async function TareasPage({ searchParams }: { searchParams: Promise<{ vista?: string }> }) {
+export default async function TareasPage({ searchParams }: { searchParams: Promise<{ vista?: string; bienvenida?: string }> }) {
   const profile = await requireRole(["jefe", "encargado", "empleado"]);
-  const { vista } = await searchParams;
+  const { vista, bienvenida } = await searchParams;
   const supabase = await createClient();
 
   // RLS decide qué tareas ve cada uno: el empleado las suyas, el encargado las de
@@ -33,6 +33,11 @@ export default async function TareasPage({ searchParams }: { searchParams: Promi
         </p>
       </div>
 
+      {bienvenida === "1" && (
+        <Alert tone="success" title={`¡Te sumaste a ${profile.orgNombre ?? "tu empresa"}!`}>
+          Tu jefe te va a asignar un equipo y tareas. Cuando tengas una, va a aparecer acá.
+        </Alert>
+      )}
       {error ? (
         <Alert title="No pudimos cargar las tareas">Revisá tu conexión y recargá la página.</Alert>
       ) : (

@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/database.types";
 
-const PUBLIC_PATHS = ["/login"];
+// Páginas para quien todavía no tiene sesión (login y registro).
+const PUBLIC_PATHS = ["/login", "/registro", "/unirme"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -40,7 +41,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (user && pathname === "/login") {
+  if (user && isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = "";

@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Building2, KeyRound } from "lucide-react";
+import { buttonClass } from "@/components/kit/button-styles";
 import { Logo } from "@/components/layout/logo";
 import { Reveal } from "@/components/kit/reveal";
 import { LoginForm } from "./login-form";
@@ -25,7 +28,17 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <LoginForm initialError={error && Object.hasOwn(ERRORS, error) ? ERRORS[error] : undefined} />
         </Reveal>
         <Reveal delay={0.24}>
-          <p className="text-center text-sm text-ink-soft">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Link href="/registro" className={buttonClass("secondary", "md", "w-full")}>
+              <Building2 className="size-5" aria-hidden />
+              Crear empresa
+            </Link>
+            <Link href="/unirme" className={buttonClass("secondary", "md", "w-full")}>
+              <KeyRound className="size-5" aria-hidden />
+              Tengo un código
+            </Link>
+          </div>
+          <p className="mt-4 text-center text-sm text-ink-soft">
             ¿Olvidaste la contraseña? Pedile a tu jefe que te genere una nueva desde Personas.
           </p>
         </Reveal>

@@ -155,3 +155,30 @@ export async function resetPassword(id: string): Promise<ActionResult<{ password
   if (error) return { ok: false, error: "No pudimos cambiar la contraseña. Probá de nuevo." };
   return { ok: true, data: { password }, message: "Generaste una contraseña nueva." };
 }
+
+// ---------------------------------------------------------------------------
+// Código de ingreso (solo jefe; las funciones SQL también lo verifican)
+// ---------------------------------------------------------------------------
+export async function regenerarCodigo(): Promise<ActionResult<{ codigo: string }>> {
+  try {
+    await requireJefe();
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("regenerar_codigo_union");
+  if (error || !data) return { ok: false, error: friendlyError(error, "No pudimos generar el código. Probá de nuevo.") };
+  return { ok: true, data: { codigo: data } };
+}
+
+export async function setIngresoConCodigo(activa: boolean): Promise<ActionResult> {
+  try {
+    await requireJefe();
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_union_activa", { p_activa: activa });
+  if (error) return { ok: false, error: friendlyError(error) };
+  return { ok: true };
+}

@@ -13,12 +13,12 @@ No uses el proyecto de desarrollo: tiene usuarios demo y su región no se puede 
    - Contraseña de base de datos: generala y guardala en tu gestor de contraseñas.
 2. **Billing → Pro plan** (≈ US$ 25/mes). El plan gratis pausa el proyecto por inactividad y no tiene backups diarios.
 3. **Authentication → Sign In / Providers → Email**
-   - **Allow new users to sign up: OFF** (las altas las hacen los jefes o los scripts).
+   - **Allow new users to sign up: OFF**. Igual cualquiera puede registrarse desde la app ("Crear empresa" y "Tengo un código"): esas altas las hace el servidor de la app, validadas y con límite de intentos, no Supabase directamente.
    - **Confirm email: ON**.
    - **Minimum password length: 10**.
 4. **Authentication → URL Configuration → Site URL**: la URL de la app (paso 3), p. ej. `https://tareas.tuempresa.com`.
 5. **SQL Editor**: ejecutá **en orden** los archivos de `supabase/migrations/`:
-   `0001_schema.sql` → `0002_security_fixes.sql` → `0003_entregas_y_revision.sql` → `0004_rendimiento.sql` → `0005_organizaciones.sql`.
+   `0001_schema.sql` → `0002_security_fixes.sql` → `0003_entregas_y_revision.sql` → `0004_rendimiento.sql` → `0005_organizaciones.sql` → `0006_registro_y_codigos.sql`.
 6. La migración 0005 crea una empresa "Demo" vacía. En producción, borrala:
    ```sql
    delete from public.organizations where slug = 'demo';
@@ -48,9 +48,17 @@ SUPABASE_SERVICE_ROLE_KEY=<secret key>
 
 Cada `git push` a `main` vuelve a publicar automáticamente.
 
-## 4. Dar de alta a cada empresa cliente
+## 4. Cómo se suman las empresas
 
-Para cada empresa:
+**Autoservicio (lo normal):**
+1. El dueño entra a la app → **Crear empresa** → completa empresa, nombre, email y contraseña. Queda como jefe.
+2. En **Personas** ve el **código de su empresa** (p. ej. `K7PM-3QXD`) y un botón para copiar el link de ingreso.
+3. Cada empleado entra a **Tengo un código** (o abre el link), crea su cuenta y queda adentro como empleado, sin equipo.
+4. El jefe le asigna encargado desde **Personas** (la app avisa cuántos están sin equipo).
+
+El jefe puede **generar un código nuevo** (el anterior deja de servir) o **pausar** el ingreso con código en cualquier momento.
+
+**Carga masiva (opcional, si te pasan una planilla):** para cada empresa:
 
 ```bash
 # 1. La empresa y su primer jefe
@@ -81,6 +89,11 @@ update public.organizations set activo = false where slug = 'transportes-sur';
 - [ ] Probar el login desde la red de datos del celular (no solo desde Wi-Fi).
 
 ## 6. Antes de cobrarle a una empresa
+
+- **Verificación de email (recomendado antes de escalar):** hoy las cuentas que se crean desde la app
+  no confirman el email. Alguien podría registrarse con un email ajeno (no le llega nada al dueño real).
+  Para activarlo hace falta un servidor de correo propio en Supabase (Authentication → SMTP; p. ej. Resend,
+  ~US$ 0-20/mes). Avisame y lo conecto.
 
 - **Datos personales (Ley 25.326):** la app guarda nombres, emails y fotos de trabajadores. Necesitás
   una política de privacidad, términos de uso y, como responsable de la base, evaluar su inscripción
