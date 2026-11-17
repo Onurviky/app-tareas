@@ -28,10 +28,12 @@ function isTyping(el: EventTarget | null) {
 export function AppShell({
   nombre,
   rol,
+  orgNombre,
   children,
 }: {
   nombre: string;
   rol: UserRole;
+  orgNombre: string | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -70,7 +72,9 @@ export function AppShell({
             <Logo className="size-11 shrink-0 drop-shadow-[0_6px_16px_rgb(31_111_229/0.55)]" />
             <span className="flex flex-col leading-none">
               <span className="font-display text-2xl font-bold tracking-[0.01em]">Tareas</span>
-              <span className="mt-0.5 text-[11px] font-semibold tracking-[0.16em] text-accent-text uppercase">YPF · Operaciones</span>
+              <span className="mt-0.5 max-w-48 truncate text-[11px] font-semibold tracking-[0.16em] text-accent-text uppercase">
+                {orgNombre ?? "Sin empresa"}
+              </span>
             </span>
           </Link>
 

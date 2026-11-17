@@ -1,5 +1,8 @@
 # Tareas — gestión operativa con verificación fotográfica
 
+Sistema multi-empresa: cada empresa cliente ve solo su gente y sus tareas (aislamiento por RLS en Postgres).
+**Para publicar:** seguí [LANZAMIENTO.md](LANZAMIENTO.md).
+
 Next.js 15 (App Router) + TypeScript + Tailwind v4 + shadcn/ui + Supabase (Auth, Postgres, Storage, RLS, Realtime).
 
 ## Estado del proyecto
@@ -10,13 +13,14 @@ Next.js 15 (App Router) + TypeScript + Tailwind v4 + shadcn/ui + Supabase (Auth,
 | 2 | Tareas, Asignar y Personas | ✅ |
 | 3 | Entrega con fotos y flujo de revisión | ✅ |
 | 4 | Notificaciones y dashboard | ⏳ |
+| — | Multi-empresa, alta de clientes, rendimiento | ✅ |
 
 ## Puesta en marcha (local)
 
 ### 1. Crear el proyecto en Supabase
 1. Entrá a <https://supabase.com/dashboard> → **New project**.
 2. **Authentication → Sign In / Providers → Email**: dejá Email habilitado y **desactivá "Allow new users to sign up"**. Las altas las hace el jefe desde la app (o el seed); nadie se registra solo.
-3. **SQL Editor → New query**: ejecutá, en orden, `0001_schema.sql`, `0002_security_fixes.sql` y `0003_entregas_y_revision.sql` (carpeta `supabase/migrations/`).
+3. **SQL Editor → New query**: ejecutá, en orden, todos los archivos de `supabase/migrations/` (`0001` a `0005`).
    (Con la CLI: `npx supabase link --project-ref <ref>` y `npx supabase db push`.)
 
 ### 2. Variables de entorno
@@ -38,6 +42,15 @@ Usuarios de prueba: `jefe@demo.com`, `encargado1@demo.com` (equipo: empleado1-3)
 La contraseña la imprime el seed **una sola vez** (al azar, o la de `SEED_PASSWORD`). Para cambiarla: `npm run seed -- --reset-passwords`.
 
 > El seed es solo para proyectos de desarrollo. Antes de cargar datos reales o desplegar, borrá los usuarios `@demo.com`.
+
+## Administración de empresas
+
+```bash
+npm run empresa:crear -- --nombre "Empresa" --slug empresa --jefe-nombre "Nombre" --jefe-email jefe@empresa.com
+npm run personas:importar -- --empresa empresa --archivo privado/personal.csv [--probar]
+```
+
+Plantilla de planilla: `scripts/plantilla-personas.csv`. Las credenciales generadas quedan en `privado/` (ignorado por git).
 
 ## Seguridad: cómo se aplican los permisos
 

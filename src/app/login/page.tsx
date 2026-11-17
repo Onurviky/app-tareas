@@ -6,7 +6,7 @@ import { LoginForm } from "./login-form";
 export const metadata: Metadata = { title: "Ingresar" };
 
 const ERRORS: Record<string, string> = {
-  inactivo: "Tu usuario está dado de baja. Si creés que es un error, hablá con tu jefe.",
+  inactivo: "Tu usuario o tu empresa no tienen acceso en este momento. Si creés que es un error, hablá con tu jefe.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -18,8 +18,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Reveal className="flex flex-col items-center text-center">
           <Logo className="mb-6 size-16 drop-shadow-[0_10px_28px_rgb(31_111_229/0.6)]" />
           <h1 className="display">Ingresá a Tareas</h1>
-          <p className="mt-2 text-xs font-semibold tracking-[0.16em] text-accent-text uppercase">YPF · Operaciones</p>
-          <p className="mt-4 text-sm text-ink-soft">Con el email y la contraseña que te dio tu jefe.</p>
+          <p className="mt-2 text-xs font-semibold tracking-[0.16em] text-accent-text uppercase">Gestión de tareas con fotos</p>
+          <p className="mt-4 text-sm text-ink-soft">Con el email y la contraseña que te dio tu empresa.</p>
         </Reveal>
         <Reveal delay={0.12} className="glass rounded-card p-6">
           <LoginForm initialError={error && Object.hasOwn(ERRORS, error) ? ERRORS[error] : undefined} />

@@ -9,8 +9,17 @@ export type ReviewResult = "aprobada" | "rechazada";
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
+export type Organization = {
+  id: string;
+  nombre: string;
+  slug: string;
+  activo: boolean;
+  created_at: string;
+};
+
 export type Profile = {
   id: string;
+  org_id: string | null;
   nombre: string;
   email: string;
   rol: UserRole;
@@ -21,6 +30,7 @@ export type Profile = {
 
 export type Task = {
   id: string;
+  org_id: string;
   titulo: string;
   descripcion: string;
   prioridad: TaskPriority;
@@ -86,10 +96,16 @@ type Table<Row, Insert = Partial<Row>, Update = Partial<Row>> = {
 export type Database = {
   public: {
     Tables: {
-      profiles: Table<Profile, Omit<Profile, "created_at" | "activo" | "encargado_id"> & Partial<Pick<Profile, "activo" | "encargado_id">>>;
+      organizations: Table<Organization, Pick<Organization, "nombre" | "slug"> & Partial<Pick<Organization, "activo">>>;
+      profiles: Table<
+        Profile,
+        Omit<Profile, "created_at" | "activo" | "encargado_id" | "org_id"> &
+          Partial<Pick<Profile, "activo" | "encargado_id" | "org_id">>
+      >;
       tasks: Table<
         Task,
-        Pick<Task, "titulo" | "creado_por" | "asignado_a"> & Partial<Omit<Task, "id" | "created_at" | "updated_at" | "estado">>
+        Pick<Task, "titulo" | "creado_por" | "asignado_a"> &
+          Partial<Omit<Task, "id" | "created_at" | "updated_at" | "estado" | "org_id">> & { org_id?: string; estado?: Task["estado"] }
       >;
       task_submissions: Table<TaskSubmission>;
       submission_photos: Table<SubmissionPhoto>;

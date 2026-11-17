@@ -8,7 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!profile.activo) redirect(SIGN_OUT_INACTIVE);
 
   return (
-    <AppShell nombre={profile.nombre} rol={profile.rol}>
+    <AppShell nombre={profile.nombre} rol={profile.rol} orgNombre={profile.orgNombre}>
       {children}
     </AppShell>
   );

@@ -35,11 +35,13 @@ const createSchema = z.object({
 export async function createPersona(
   input: z.input<typeof createSchema>,
 ): Promise<ActionResult<{ password: string }>> {
+  let me;
   try {
-    await requireJefe();
+    me = await requireJefe();
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
+  if (!me.org_id) return { ok: false, error: "Tu usuario no pertenece a una empresa." };
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
   const { nombre, email, rol } = parsed.data;
@@ -53,7 +55,7 @@ export async function createPersona(
     password,
     email_confirm: true,
     user_metadata: { nombre },
-    app_metadata: { rol },
+    app_metadata: { rol, org_id: me.org_id },
   });
   if (error || !data.user) {
     if (/already|registered|exists/i.test(error?.message ?? "")) {
@@ -65,7 +67,7 @@ export async function createPersona(
   // El trigger crea el perfil inactivo; acá se fija rol, equipo y se activa.
   const { error: upErr } = await admin
     .from("profiles")
-    .update({ nombre, rol, encargado_id, activo: true })
+    .update({ nombre, rol, encargado_id, activo: true, org_id: me.org_id })
     .eq("id", data.user.id);
   if (upErr) {
     await admin.auth.admin.deleteUser(data.user.id); // no dejar cuentas a medias
@@ -107,7 +109,7 @@ export async function updatePersona(input: z.input<typeof updateSchema>): Promis
   if (!row) return { ok: false, error: "No encontramos a esa persona." };
 
   // Mantener app_metadata.rol alineado (lo usan el seed y futuras verificaciones).
-  await createAdminClient().auth.admin.updateUserById(id, { app_metadata: { rol } });
+  await createAdminClient().auth.admin.updateUserById(id, { app_metadata: { rol, org_id: me.org_id } });
 
   revalidatePath("/personas");
   return { ok: true, message: "Guardaste los cambios." };
@@ -145,6 +147,9 @@ export async function resetPassword(id: string): Promise<ActionResult<{ password
     return { ok: false, error: (e as Error).message };
   }
   if (!z.uuid().safeParse(id).success) return { ok: false, error: "Persona inválida." };
+  // Con la sesión del jefe: RLS solo devuelve personas de su empresa.
+  const { data: target } = await (await createClient()).from("profiles").select("id").eq("id", id).maybeSingle();
+  if (!target) return { ok: false, error: "No encontramos a esa persona." };
   const password = tempPassword();
   const { error } = await createAdminClient().auth.admin.updateUserById(id, { password });
   if (error) return { ok: false, error: "No pudimos cambiar la contraseña. Probá de nuevo." };

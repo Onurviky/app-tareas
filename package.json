@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "seed": "node --env-file=.env.local scripts/seed.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "empresa:crear": "node --env-file=.env.local scripts/empresa-crear.mjs",
+    "personas:importar": "node --env-file=.env.local scripts/personas-importar.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -34,5 +36,8 @@
     "eslint-config-next": "15.5.29",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=20.9"
   }
 }

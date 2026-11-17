@@ -56,6 +56,20 @@ const EMPLEADOS = [
 ];
 
 let created = 0;
+let ORG_ID = null;
+
+async function ensureDemoOrg() {
+  const { data, error } = await supabase.from("organizations").select("id").eq("slug", "demo").maybeSingle();
+  if (error) throw new Error(`No se pudo leer organizations (${error.message}). ¿Corriste la migración 0005?`);
+  if (data) return data.id;
+  const { data: org, error: insErr } = await supabase
+    .from("organizations")
+    .insert({ nombre: "Demo", slug: "demo" })
+    .select("id")
+    .single();
+  if (insErr) throw insErr;
+  return org.id;
+}
 let passwordsChanged = 0;
 
 async function findProfileByEmail(email) {
@@ -100,7 +114,7 @@ async function ensureUser(user) {
     password: PASSWORD,
     email_confirm: true,
     user_metadata: { nombre: user.nombre },
-    app_metadata: { rol: user.rol },
+    app_metadata: { rol: user.rol, org_id: ORG_ID },
   });
   if (error) throw new Error(`${user.email}: ${error.message}`);
 
@@ -108,7 +122,7 @@ async function ensureUser(user) {
   // después del insert). El rol, el equipo y la activación se fijan acá.
   const { error: upErr } = await supabase
     .from("profiles")
-    .update({ nombre: user.nombre, rol: user.rol, encargado_id: user.encargado_id ?? null, activo: true })
+    .update({ nombre: user.nombre, rol: user.rol, encargado_id: user.encargado_id ?? null, activo: true, org_id: ORG_ID })
     .eq("id", data.user.id);
   if (upErr) throw new Error(`${user.email}: no se pudo configurar el perfil (${upErr.message})`);
 
@@ -118,7 +132,8 @@ async function ensureUser(user) {
 }
 
 async function seedUsers() {
-  console.log("Usuarios:");
+  ORG_ID = await ensureDemoOrg();
+  console.log("Empresa: Demo\nUsuarios:");
   const jefeId = await ensureUser(JEFE);
   const encargadoIds = [];
   for (const e of ENCARGADOS) encargadoIds.push(await ensureUser(e));
@@ -222,7 +237,10 @@ async function addSubmission(taskId, empleadoId, comentario, nFotos, color) {
 }
 
 async function seedTasks({ jefeId, encargadoIds, empleadoIds }) {
-  const { count, error } = await supabase.from("tasks").select("id", { count: "exact", head: true });
+  const { count, error } = await supabase
+    .from("tasks")
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", ORG_ID);
   if (error) throw error;
   if (count > 0) {
     console.log(`\nTareas: ya hay ${count}, no se crean tareas de prueba.`);
@@ -253,6 +271,7 @@ async function seedTasks({ jefeId, encargadoIds, empleadoIds }) {
         estado: x.s,
         creado_por: creador,
         asignado_a: empleado,
+        org_id: ORG_ID,
       })
       .select("id")
       .single();

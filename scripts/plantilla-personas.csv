@@ -1,0 +1,7 @@
+nombre,email,rol,encargado_email
+Ana López,ana.lopez@empresa-ejemplo.com,jefe,
+Martín Ruiz,martin.ruiz@empresa-ejemplo.com,encargado,
+Carla Gómez,carla.gomez@empresa-ejemplo.com,encargado,
+Juan Pérez,juan.perez@empresa-ejemplo.com,empleado,martin.ruiz@empresa-ejemplo.com
+Lucía Díaz,lucia.diaz@empresa-ejemplo.com,empleado,martin.ruiz@empresa-ejemplo.com
+Diego Sosa,diego.sosa@empresa-ejemplo.com,empleado,carla.gomez@empresa-ejemplo.com

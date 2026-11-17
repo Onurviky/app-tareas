@@ -30,13 +30,14 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("rol, activo")
+    .select("rol, activo, organization:organizations(activo)")
     .eq("id", data.user.id)
     .single();
 
-  if (!profile || !profile.activo) {
+  const orgActiva = !!(profile as unknown as { organization: { activo: boolean } | null } | null)?.organization?.activo;
+  if (!profile || !profile.activo || !orgActiva) {
     await supabase.auth.signOut();
-    return { error: "Tu usuario está desactivado. Hablá con tu jefe.", email };
+    return { error: "Tu usuario o tu empresa no tienen acceso en este momento. Hablá con tu jefe.", email };
   }
 
   redirect(HOME_BY_ROLE[profile.rol]);

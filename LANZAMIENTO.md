@@ -1,0 +1,90 @@
+# Guía de lanzamiento (producción)
+
+Tiempo estimado: 1 a 2 horas. Hacelo en este orden.
+
+---
+
+## 1. Supabase de producción (proyecto NUEVO)
+
+No uses el proyecto de desarrollo: tiene usuarios demo y su región no se puede cambiar.
+
+1. <https://supabase.com/dashboard> → **New project**
+   - **Region: South America (São Paulo)** — es lo que más acelera la app para usuarios en Argentina.
+   - Contraseña de base de datos: generala y guardala en tu gestor de contraseñas.
+2. **Billing → Pro plan** (≈ US$ 25/mes). El plan gratis pausa el proyecto por inactividad y no tiene backups diarios.
+3. **Authentication → Sign In / Providers → Email**
+   - **Allow new users to sign up: OFF** (las altas las hacen los jefes o los scripts).
+   - **Confirm email: ON**.
+   - **Minimum password length: 10**.
+4. **Authentication → URL Configuration → Site URL**: la URL de la app (paso 3), p. ej. `https://tareas.tuempresa.com`.
+5. **SQL Editor**: ejecutá **en orden** los archivos de `supabase/migrations/`:
+   `0001_schema.sql` → `0002_security_fixes.sql` → `0003_entregas_y_revision.sql` → `0004_rendimiento.sql` → `0005_organizaciones.sql`.
+6. La migración 0005 crea una empresa "Demo" vacía. En producción, borrala:
+   ```sql
+   delete from public.organizations where slug = 'demo';
+   ```
+7. **Project Settings → API Keys**: anotá la URL, la *publishable key* y la *secret key*.
+
+## 2. Archivo de entorno de producción (en tu PC, nunca en git)
+
+Creá `.env.produccion` en la carpeta del proyecto (git lo ignora por empezar con `.env`):
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://<proyecto-de-produccion>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable key>
+SUPABASE_SERVICE_ROLE_KEY=<secret key>
+```
+
+**No** pongas `SEED_ALLOW` en este archivo: el seed de datos demo se niega a correr sin él.
+
+## 3. Vercel (hosting)
+
+1. <https://vercel.com> → entrá con tu cuenta de GitHub → **Add New → Project** → importá `Onurviky/app-tareas`.
+2. **Plan Pro** (≈ US$ 20/mes por usuario administrador). El plan Hobby **no permite uso comercial**.
+3. **Environment Variables** (Production): las 3 variables del paso 2.
+4. **Deploy**. La región de las funciones ya está fijada en São Paulo (`vercel.json` → `gru1`), al lado de la base.
+5. **Settings → Domains**: agregá tu dominio (p. ej. `tareas.tuempresa.com`) y configurá el DNS que te indica Vercel.
+6. Volvé a Supabase (paso 1.4) y poné ese dominio como Site URL.
+
+Cada `git push` a `main` vuelve a publicar automáticamente.
+
+## 4. Dar de alta a cada empresa cliente
+
+Para cada empresa:
+
+```bash
+# 1. La empresa y su primer jefe
+node --env-file=.env.produccion scripts/empresa-crear.mjs \
+  --nombre "Transportes Sur" --slug transportes-sur \
+  --jefe-nombre "Ana López" --jefe-email ana@transportessur.com
+
+# 2. El resto del personal desde una planilla (opcional; el jefe también puede cargarlos desde Personas)
+#    Copiá scripts/plantilla-personas.csv a privado/, completala (se edita con Excel y se guarda como CSV)
+node --env-file=.env.produccion scripts/personas-importar.mjs --empresa transportes-sur --archivo privado/transportes-sur.csv --probar
+node --env-file=.env.produccion scripts/personas-importar.mjs --empresa transportes-sur --archivo privado/transportes-sur.csv
+```
+
+Las contraseñas temporales quedan en `privado/credenciales-<empresa>-<fecha>.csv`. Esa carpeta **no se sube a git**.
+Repartilas por un canal privado (no por un grupo). Cada jefe puede generar una contraseña nueva desde **Personas**.
+
+Para suspender a una empresa que deja de pagar (todo su personal pierde acceso al instante, sin borrar datos):
+
+```sql
+update public.organizations set activo = false where slug = 'transportes-sur';
+```
+
+## 5. Prueba final (10 minutos)
+
+- [ ] Entrar como el jefe de cada empresa y ver **solo** su gente y sus tareas.
+- [ ] Asignar una tarea, entrar como el empleado desde el celular, entregarla con fotos.
+- [ ] Entrar como encargado, aprobar y rechazar.
+- [ ] Probar el login desde la red de datos del celular (no solo desde Wi-Fi).
+
+## 6. Antes de cobrarle a una empresa
+
+- **Datos personales (Ley 25.326):** la app guarda nombres, emails y fotos de trabajadores. Necesitás
+  una política de privacidad, términos de uso y, como responsable de la base, evaluar su inscripción
+  ante la AAIP. Consultalo con un abogado: no lo resuelve el código.
+- **Backups:** con Supabase Pro hay backups diarios automáticos (Database → Backups).
+- **Claves:** rotá la *secret key* del proyecto de desarrollo (quedó escrita en un chat) y nunca
+  compartas la de producción.
