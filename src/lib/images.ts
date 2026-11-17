@@ -3,8 +3,10 @@
 export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 export const MAX_INPUT_BYTES = 15 * 1024 * 1024; // lo que acepta el selector
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // límite del bucket
-const MAX_SIDE = 1600;
-const QUALITY = 0.8;
+// 1280 px y JPEG 72 %: ~150 KB por foto (la mitad que con 1600/80 %), nítida para verificar
+// un trabajo, y el espacio gratis de Supabase (1 GB) rinde el doble.
+const MAX_SIDE = 1280;
+const QUALITY = 0.72;
 
 export function validateImage(file: File): string | null {
   const type = file.type || (/\.(heic|heif)$/i.test(file.name) ? "image/heic" : "");
@@ -18,7 +20,7 @@ export function validateImage(file: File): string | null {
 }
 
 /**
- * Reduce a máx. 1600 px por lado y convierte a JPEG 80%.
+ * Reduce a máx. 1280 px por lado y convierte a JPEG 72%.
  * Si el navegador no puede decodificar la imagen (p. ej. HEIC fuera de Safari),
  * se sube el original siempre que entre en el límite del bucket.
  */

@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { Building2, Eye, EyeOff, LogIn } from "lucide-react";
+import { Building2, Eye, EyeOff, LogIn, MailCheck } from "lucide-react";
 import { Button } from "@/components/kit/button";
 import { Alert, Field, inputClass } from "@/components/kit/field";
 import { cn } from "@/lib/utils";
@@ -88,8 +88,23 @@ function TextField({
   );
 }
 
+/** Después de registrarse con el correo habilitado: hay que confirmar el email. */
+function RevisaTuEmail({ email }: { email: string }) {
+  return (
+    <div role="status" className="space-y-4 text-center">
+      <MailCheck className="mx-auto size-5 text-accent-text" aria-hidden />
+      <p className="text-lg font-semibold text-ink">Revisá tu email</p>
+      <p className="text-sm text-ink-soft">
+        Te mandamos un link a <strong className="text-ink">{email}</strong>. Tocalo para confirmar tu cuenta y entrar.
+      </p>
+      <p className="text-sm text-ink-soft">¿No llega? Mirá en Spam o Promociones. El link vence en 24 horas.</p>
+    </div>
+  );
+}
+
 export function CrearEmpresaForm() {
   const [state, action, pending] = useActionState<RegistroState, FormData>(crearEmpresa, {});
+  if (state.enviado) return <RevisaTuEmail email={state.enviado} />;
   return (
     <form action={action} className="space-y-5" noValidate>
       <AnimatePresence>{state.error && <Alert>{state.error}</Alert>}</AnimatePresence>
@@ -106,6 +121,7 @@ export function CrearEmpresaForm() {
 
 export function UnirseForm({ codigoInicial }: { codigoInicial?: string }) {
   const [state, action, pending] = useActionState<RegistroState, FormData>(unirseConCodigo, {});
+  if (state.enviado) return <RevisaTuEmail email={state.enviado} />;
   return (
     <form action={action} className="space-y-5" noValidate>
       <AnimatePresence>{state.error && <Alert>{state.error}</Alert>}</AnimatePresence>

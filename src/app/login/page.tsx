@@ -9,6 +9,7 @@ import { LoginForm } from "./login-form";
 export const metadata: Metadata = { title: "Ingresar" };
 
 const ERRORS: Record<string, string> = {
+  link: "El link venció o ya se usó. Pedí uno nuevo.",
   inactivo: "Tu usuario o tu empresa no tienen acceso en este momento. Si creés que es un error, hablá con tu jefe.",
 };
 
@@ -39,7 +40,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </Link>
           </div>
           <p className="mt-4 text-center text-sm text-ink-soft">
-            ¿Olvidaste la contraseña? Pedile a tu jefe que te genere una nueva desde Personas.
+            <Link href="/recuperar" className="font-medium text-accent-text underline underline-offset-4">
+              Olvidé mi contraseña
+            </Link>
           </p>
         </Reveal>
       </div>

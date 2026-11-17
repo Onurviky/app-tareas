@@ -2,8 +2,10 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/database.types";
 
-// Páginas para quien todavía no tiene sesión (login y registro).
-const PUBLIC_PATHS = ["/login", "/registro", "/unirme"];
+// Páginas para quien todavía no tiene sesión (login, registro y recuperación).
+const PUBLIC_PATHS = ["/login", "/registro", "/unirme", "/recuperar"];
+// Links de los emails: funcionan con o sin sesión abierta.
+const ALWAYS_OPEN = ["/auth/confirmar"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -32,6 +34,7 @@ export async function updateSession(request: NextRequest) {
   const user = data?.claims?.sub ? { id: data.claims.sub } : null;
 
   const { pathname } = request.nextUrl;
+  if (ALWAYS_OPEN.some((p) => pathname.startsWith(p))) return response;
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
 
   if (!user && !isPublic) {

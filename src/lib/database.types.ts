@@ -22,7 +22,7 @@ export type Organization = {
 export type RegistroIntento = {
   id: number;
   ip: string;
-  tipo: "crear_empresa" | "unirse";
+  tipo: "crear_empresa" | "unirse" | "recuperar";
   exito: boolean;
   created_at: string;
 };

@@ -18,7 +18,7 @@ No uses el proyecto de desarrollo: tiene usuarios demo y su región no se puede 
    - **Minimum password length: 10**.
 4. **Authentication → URL Configuration → Site URL**: la URL de la app (paso 3), p. ej. `https://tareas.tuempresa.com`.
 5. **SQL Editor**: ejecutá **en orden** los archivos de `supabase/migrations/`:
-   `0001_schema.sql` → `0002_security_fixes.sql` → `0003_entregas_y_revision.sql` → `0004_rendimiento.sql` → `0005_organizaciones.sql` → `0006_registro_y_codigos.sql`.
+   `0001_schema.sql` → `0002_security_fixes.sql` → `0003_entregas_y_revision.sql` → `0004_rendimiento.sql` → `0005_organizaciones.sql` → `0006_registro_y_codigos.sql` → `0007_recuperar_contrasena.sql`.
 6. La migración 0005 crea una empresa "Demo" vacía. En producción, borrala:
    ```sql
    delete from public.organizations where slug = 'demo';
@@ -47,6 +47,29 @@ SUPABASE_SERVICE_ROLE_KEY=<secret key>
 6. Volvé a Supabase (paso 1.4) y poné ese dominio como Site URL.
 
 Cada `git push` a `main` vuelve a publicar automáticamente.
+
+## 3b. Correos con Resend ("Olvidé mi contraseña" y confirmación de email)
+
+Opcional pero recomendado. Sin esto la app funciona igual: las cuentas se crean al instante y la
+contraseña olvidada la resetea el jefe desde Personas.
+
+1. Necesitás un **dominio** (p. ej. `tudominio.com`, ~US$ 10/año, o un subdominio del de la empresa).
+   Resend no deja mandar correos a terceros sin un dominio verificado.
+2. <https://resend.com> → crear cuenta (plan gratis: 3.000 correos/mes, sobra para 25 personas).
+3. **Domains → Add Domain** → cargá en tu proveedor de DNS los registros que te muestra (SPF y DKIM) → **Verify**.
+4. **API Keys → Create API Key** (permiso *Sending access*).
+5. En Vercel → Settings → Environment Variables (Production), agregá:
+   ```
+   RESEND_API_KEY=re_...
+   EMAIL_FROM=Tareas <no-responder@tudominio.com>
+   NEXT_PUBLIC_SITE_URL=https://<la URL de la app>
+   ```
+   y volvé a publicar (Deployments → Redeploy).
+6. En Supabase: **Authentication → Sign In / Providers → Email → Confirm email: ON**.
+
+Con eso se activan solos: el link **Olvidé mi contraseña** del login y la **confirmación de email** al
+crear empresa o sumarse con código (hasta confirmar, la cuenta no puede ingresar). Las personas que
+da de alta el jefe desde Personas no necesitan confirmar.
 
 ## 4. Cómo se suman las empresas
 
@@ -90,10 +113,7 @@ update public.organizations set activo = false where slug = 'transportes-sur';
 
 ## 6. Antes de cobrarle a una empresa
 
-- **Verificación de email (recomendado antes de escalar):** hoy las cuentas que se crean desde la app
-  no confirman el email. Alguien podría registrarse con un email ajeno (no le llega nada al dueño real).
-  Para activarlo hace falta un servidor de correo propio en Supabase (Authentication → SMTP; p. ej. Resend,
-  ~US$ 0-20/mes). Avisame y lo conecto.
+- **Verificación de email:** ya está programada; se activa al configurar Resend (paso 3b).
 
 - **Datos personales (Ley 25.326):** la app guarda nombres, emails y fotos de trabajadores. Necesitás
   una política de privacidad, términos de uso y, como responsable de la base, evaluar su inscripción

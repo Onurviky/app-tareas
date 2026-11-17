@@ -4,10 +4,13 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { crearCuenta, normalizarCodigo, permitirIntento, slugDesdeNombre } from "@/lib/registro";
+import { enviarConfirmacion, siteUrl } from "@/lib/email";
+import { borrarCuenta, crearCuenta, normalizarCodigo, permitirIntento, slugDesdeNombre } from "@/lib/registro";
 
 export type RegistroState = {
   error?: string;
+  /** Email al que se mandó el link de confirmación (correo habilitado). */
+  enviado?: string;
   fields?: Partial<Record<"empresa" | "nombre" | "email" | "password" | "codigo", string>>;
   values?: Record<string, string>;
 };
@@ -29,6 +32,22 @@ function fieldErrors(err: z.ZodError) {
 
 function valores(fd: FormData, keys: string[]) {
   return Object.fromEntries(keys.map((k) => [k, String(fd.get(k) ?? "")]));
+}
+
+/** Manda el link de confirmación. Devuelve false si el envío falló. */
+async function confirmarPorEmail(
+  cuenta: { tokenHash: string; tipo: string },
+  datos: { email: string; nombre: string; empresa: string; next: string },
+) {
+  const link =
+    `${await siteUrl()}/auth/confirmar?token_hash=${encodeURIComponent(cuenta.tokenHash)}` +
+    `&type=${encodeURIComponent(cuenta.tipo)}&next=${encodeURIComponent(datos.next)}`;
+  try {
+    await enviarConfirmacion(datos.email, datos.nombre, link, datos.empresa);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function iniciarSesion(email: string, password: string) {
@@ -70,6 +89,16 @@ export async function crearEmpresa(_prev: RegistroState, fd: FormData): Promise<
     return { error: cuenta.error, values };
   }
 
+  if (cuenta.requiereConfirmacion) {
+    const enviado = await confirmarPorEmail(cuenta, { email, nombre, empresa, next: "/personas?bienvenida=1" });
+    if (!enviado) {
+      await borrarCuenta(cuenta.id);
+      await admin.from("organizations").delete().eq("id", org.id);
+      return { error: "No pudimos mandarte el email de confirmación. Revisá la dirección y probá de nuevo.", values };
+    }
+    return { enviado: email };
+  }
+
   await iniciarSesion(email, password);
   redirect("/personas?bienvenida=1");
 }
@@ -103,7 +132,7 @@ export async function unirseConCodigo(_prev: RegistroState, fd: FormData): Promi
   const admin = createAdminClient();
   const { data: org } = await admin
     .from("organizations")
-    .select("id, activo, union_activa")
+    .select("id, nombre, activo, union_activa")
     .eq("codigo_union", codigo)
     .maybeSingle();
   // Mismo mensaje si el código no existe o está apagado: no revela qué códigos son válidos.
@@ -117,6 +146,15 @@ export async function unirseConCodigo(_prev: RegistroState, fd: FormData): Promi
 
   const cuenta = await crearCuenta({ nombre, email, password, rol: "empleado", orgId: org.id });
   if (!cuenta.ok) return { error: cuenta.error, values };
+
+  if (cuenta.requiereConfirmacion) {
+    const enviado = await confirmarPorEmail(cuenta, { email, nombre, empresa: org.nombre, next: "/tareas?bienvenida=1" });
+    if (!enviado) {
+      await borrarCuenta(cuenta.id);
+      return { error: "No pudimos mandarte el email de confirmación. Revisá la dirección y probá de nuevo.", values };
+    }
+    return { enviado: email };
+  }
 
   await iniciarSesion(email, password);
   redirect("/tareas?bienvenida=1");

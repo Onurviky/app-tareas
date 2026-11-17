@@ -25,6 +25,9 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error || !data.user) {
+    if (error?.code === "email_not_confirmed") {
+      return { error: "Todavía no confirmaste tu email. Buscá el correo que te mandamos (mirá en Spam) y tocá el link.", email };
+    }
     return { error: "Email o contraseña incorrectos", email };
   }
 
