@@ -53,7 +53,7 @@ export const ROLES = ["jefe", "encargado", "empleado"];
  * Crea una cuenta NUEVA en la empresa indicada. Nunca reutiliza ni asciende
  * una cuenta existente encontrada por email.
  */
-export async function createAccount(supabase, { nombre, email, rol, orgId, encargadoId = null }) {
+export async function createAccount(supabase, { nombre, email, rol, orgId, stationId = null, encargadoId = null }) {
   const password = tempPassword();
   const { data, error } = await supabase.auth.admin.createUser({
     email,
@@ -71,13 +71,46 @@ export async function createAccount(supabase, { nombre, email, rol, orgId, encar
   // El trigger crea el perfil inactivo y sin empresa; acá se completa y activa.
   const { error: upErr } = await supabase
     .from("profiles")
-    .update({ nombre, rol, org_id: orgId, encargado_id: rol === "empleado" ? encargadoId : null, activo: true })
+    .update({
+      nombre,
+      rol,
+      org_id: orgId,
+      station_id: rol === "jefe" ? null : stationId, // encargados y empleados pertenecen a una estación
+      encargado_id: rol === "empleado" ? encargadoId : null,
+      activo: true,
+    })
     .eq("id", data.user.id);
   if (upErr) {
     await supabase.auth.admin.deleteUser(data.user.id); // no dejar cuentas a medias
     return { ok: false, reason: `no se pudo completar el perfil (${upErr.message})` };
   }
   return { ok: true, id: data.user.id, password };
+}
+
+/**
+ * Estación de una organización para dar de alta gente: la que se llama
+ * `nombre` (sin distinguir mayúsculas) o, si la cuenta tiene una sola, esa.
+ */
+export async function findStation(supabase, orgId, nombre) {
+  const { data, error } = await supabase
+    .from("stations")
+    .select("id, nombre, company:companies!inner(nombre, org_id)")
+    .eq("company.org_id", orgId);
+  if (error) fail(`No se pudieron leer las estaciones (${error.message}). ¿Corriste la migración 0008?`);
+  const all = (data ?? []).map((s) => ({ id: s.id, nombre: s.nombre, empresa: s.company.nombre }));
+  const label = (s) => `"${s.empresa} › ${s.nombre}"`;
+  if (nombre) {
+    const q = nombre.trim().toLowerCase();
+    const hits = all.filter((s) => s.nombre.toLowerCase() === q || `${s.empresa} › ${s.nombre}`.toLowerCase() === q);
+    if (hits.length === 1) return hits[0];
+    fail(
+      hits.length
+        ? `Hay varias estaciones "${nombre}". Usá "Empresa › Estación": ${hits.map(label).join(", ")}`
+        : `No existe la estación "${nombre}". Disponibles: ${all.map(label).join(", ") || "ninguna"}`,
+    );
+  }
+  if (all.length === 1) return all[0];
+  fail(`La cuenta tiene ${all.length} estaciones. Indicá cuál con --estacion: ${all.map(label).join(", ")}`);
 }
 
 function csvCell(v) {

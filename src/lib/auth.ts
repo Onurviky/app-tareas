@@ -10,7 +10,7 @@ export type CurrentProfile = Profile & { orgNombre: string | null };
 export const SIGN_OUT_INACTIVE = "/auth/salir?motivo=inactivo";
 
 export const HOME_BY_ROLE: Record<UserRole, string> = {
-  jefe: "/tareas",
+  jefe: "/empresas", // el dueño elige empresa y estación al entrar
   encargado: "/tareas",
   empleado: "/tareas",
 };

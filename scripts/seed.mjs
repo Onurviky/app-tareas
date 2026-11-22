@@ -1,7 +1,11 @@
 // Seed de datos de prueba — SOLO para proyectos de Supabase de desarrollo.
 //
+// Crea: 1 dueño (jefe) con 2 empresas y 2 estaciones por empresa; en cada
+// estación 1 encargado y 2 empleados, con tareas en distintos estados y
+// tareas repetitivas de ejemplo (diarias, semanales, mensuales y cada X días).
+//
 // Uso:
-//   npm run seed                      crea los usuarios demo que falten
+//   npm run seed                      crea lo que falte
 //   npm run seed -- --reset-passwords además cambia la contraseña de los demo existentes
 //
 // Seguridad:
@@ -41,23 +45,71 @@ const supabase = createClient(url, serviceKey, {
   realtime: { transport: ws },
 });
 
+// ---------------------------------------------------------------------------
+// Estructura demo
+// ---------------------------------------------------------------------------
 const JEFE = { email: "jefe@demo.com", nombre: "Laura Fernández", rol: "jefe" };
-const ENCARGADOS = [
-  { email: "encargado1@demo.com", nombre: "Martín Gómez", rol: "encargado" },
-  { email: "encargado2@demo.com", nombre: "Sofía Romero", rol: "encargado" },
+
+const EMPRESAS = [
+  {
+    nombre: "Logística Norte",
+    telefono: "+54 11 4555-1000",
+    direccion: "Av. Libertador 1200, CABA",
+    estaciones: [
+      { nombre: "Planta Norte", telefono: "+54 11 4555-1001", direccion: "Ruta 9 km 35, Garín" },
+      { nombre: "Depósito Central", telefono: "+54 11 4555-1002", direccion: "Av. Mitre 450, Avellaneda" },
+    ],
+  },
+  {
+    nombre: "Servicios Sur",
+    telefono: "+54 223 480-2000",
+    direccion: "Colón 2100, Mar del Plata",
+    estaciones: [
+      { nombre: "Sucursal Mar del Plata", telefono: "+54 223 480-2001", direccion: "Independencia 900, Mar del Plata" },
+      { nombre: "Base Costa", telefono: "+54 2255 45-2002", direccion: "Av. 3 y Paseo 120, Villa Gesell" },
+    ],
+  },
 ];
-const EMPLEADOS = [
-  { email: "empleado1@demo.com", nombre: "Juan Pérez", equipo: 0 },
-  { email: "empleado2@demo.com", nombre: "Lucía Díaz", equipo: 0 },
-  { email: "empleado3@demo.com", nombre: "Diego Sosa", equipo: 0 },
-  { email: "empleado4@demo.com", nombre: "Camila Torres", equipo: 1 },
-  { email: "empleado5@demo.com", nombre: "Nicolás Ruiz", equipo: 1 },
-  { email: "empleado6@demo.com", nombre: "Valentina Acosta", equipo: 1 },
+
+// Una entrada por estación, en el mismo orden que EMPRESAS[*].estaciones (0-3).
+const PERSONAL = [
+  {
+    encargado: { email: "encargado1@demo.com", nombre: "Martín Gómez" },
+    empleados: [
+      { email: "empleado1@demo.com", nombre: "Juan Pérez" },
+      { email: "empleado2@demo.com", nombre: "Lucía Díaz" },
+    ],
+  },
+  {
+    encargado: { email: "encargado2@demo.com", nombre: "Sofía Romero" },
+    empleados: [
+      { email: "empleado3@demo.com", nombre: "Diego Sosa" },
+      { email: "empleado4@demo.com", nombre: "Camila Torres" },
+    ],
+  },
+  {
+    encargado: { email: "encargado3@demo.com", nombre: "Pablo Medina" },
+    empleados: [
+      { email: "empleado5@demo.com", nombre: "Nicolás Ruiz" },
+      { email: "empleado6@demo.com", nombre: "Valentina Acosta" },
+    ],
+  },
+  {
+    encargado: { email: "encargado4@demo.com", nombre: "Carla Benítez" },
+    empleados: [
+      { email: "empleado7@demo.com", nombre: "Tomás Herrera" },
+      { email: "empleado8@demo.com", nombre: "Julieta Castro" },
+    ],
+  },
 ];
 
 let created = 0;
+let passwordsChanged = 0;
 let ORG_ID = null;
 
+// ---------------------------------------------------------------------------
+// Cuenta, empresas y estaciones
+// ---------------------------------------------------------------------------
 async function ensureDemoOrg() {
   const { data, error } = await supabase.from("organizations").select("id").eq("slug", "demo").maybeSingle();
   if (error) throw new Error(`No se pudo leer organizations (${error.message}). ¿Corriste la migración 0005?`);
@@ -70,8 +122,68 @@ async function ensureDemoOrg() {
   if (insErr) throw insErr;
   return org.id;
 }
-let passwordsChanged = 0;
 
+async function ensureCompany(e, ownerId) {
+  const { data, error } = await supabase
+    .from("companies")
+    .select("id")
+    .eq("org_id", ORG_ID)
+    .eq("nombre", e.nombre)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer companies (${error.message}). ¿Corriste la migración 0008?`);
+  if (data) return data.id;
+  const { data: c, error: insErr } = await supabase
+    .from("companies")
+    .insert({ org_id: ORG_ID, owner_id: ownerId, nombre: e.nombre, telefono: e.telefono, direccion: e.direccion })
+    .select("id")
+    .single();
+  if (insErr) throw insErr;
+  return c.id;
+}
+
+async function ensureStation(companyId, s) {
+  const { data, error } = await supabase
+    .from("stations")
+    .select("id")
+    .eq("company_id", companyId)
+    .eq("nombre", s.nombre)
+    .maybeSingle();
+  if (error) throw error;
+  if (data) return data.id;
+  const { data: st, error: insErr } = await supabase
+    .from("stations")
+    .insert({ company_id: companyId, nombre: s.nombre, telefono: s.telefono, direccion: s.direccion })
+    .select("id")
+    .single();
+  if (insErr) throw insErr;
+  return st.id;
+}
+
+/**
+ * La migración 0008 crea una empresa "Demo" con una "Estación principal" para
+ * los datos que ya existían. Si quedó vacía después del seed, se borra.
+ */
+async function removeEmptyMigratedCompany(keepIds) {
+  const { data: comps } = await supabase.from("companies").select("id, nombre, stations(id)").eq("org_id", ORG_ID);
+  for (const c of comps ?? []) {
+    if (keepIds.includes(c.id)) continue;
+    const stationIds = c.stations.map((s) => s.id);
+    if (stationIds.length) {
+      const [{ count: people }, { count: tasks }] = await Promise.all([
+        supabase.from("profiles").select("id", { count: "exact", head: true }).in("station_id", stationIds),
+        supabase.from("tasks").select("id", { count: "exact", head: true }).in("station_id", stationIds),
+      ]);
+      if ((people ?? 0) > 0 || (tasks ?? 0) > 0) continue;
+      await supabase.from("stations").delete().in("id", stationIds);
+    }
+    await supabase.from("companies").delete().eq("id", c.id);
+    console.log(`  − Se borró la empresa vacía "${c.nombre}" que creó la migración`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Usuarios
+// ---------------------------------------------------------------------------
 async function findProfileByEmail(email) {
   const { data, error } = await supabase.from("profiles").select("id").eq("email", email).maybeSingle();
   if (error) throw error;
@@ -95,9 +207,16 @@ async function assertSeedOwned(id, user) {
 
 async function ensureUser(user) {
   const existing = await findProfileByEmail(user.email);
+  const placement = { station_id: user.station_id ?? null, encargado_id: user.encargado_id ?? null };
 
   if (existing) {
     await assertSeedOwned(existing, user);
+    // Ubicar en la estación y el equipo del seed (cuentas demo de corridas anteriores).
+    // En dos pasos: al cambiar de estación el trigger deja a la persona sin equipo.
+    for (const patch of [{ station_id: placement.station_id }, { encargado_id: placement.encargado_id }]) {
+      const { error: upErr } = await supabase.from("profiles").update(patch).eq("id", existing);
+      if (upErr) throw new Error(`${user.email}: no se pudo ubicar en su estación (${upErr.message})`);
+    }
     if (RESET_PASSWORDS) {
       const { error } = await supabase.auth.admin.updateUserById(existing, { password: PASSWORD });
       if (error) throw new Error(`${user.email}: no se pudo cambiar la contraseña (${error.message})`);
@@ -119,10 +238,10 @@ async function ensureUser(user) {
   if (error) throw new Error(`${user.email}: ${error.message}`);
 
   // El trigger crea el perfil inactivo y como empleado (GoTrue guarda app_metadata
-  // después del insert). El rol, el equipo y la activación se fijan acá.
+  // después del insert). El rol, la estación, el equipo y la activación se fijan acá.
   const { error: upErr } = await supabase
     .from("profiles")
-    .update({ nombre: user.nombre, rol: user.rol, encargado_id: user.encargado_id ?? null, activo: true, org_id: ORG_ID })
+    .update({ nombre: user.nombre, rol: user.rol, activo: true, org_id: ORG_ID, ...placement })
     .eq("id", data.user.id);
   if (upErr) throw new Error(`${user.email}: no se pudo configurar el perfil (${upErr.message})`);
 
@@ -131,21 +250,38 @@ async function ensureUser(user) {
   return data.user.id;
 }
 
-async function seedUsers() {
+async function seedStructure() {
   ORG_ID = await ensureDemoOrg();
-  console.log("Empresa: Demo\nUsuarios:");
+  console.log("Dueño:");
   const jefeId = await ensureUser(JEFE);
-  const encargadoIds = [];
-  for (const e of ENCARGADOS) encargadoIds.push(await ensureUser(e));
-  const empleadoIds = [];
-  for (const e of EMPLEADOS) {
-    empleadoIds.push(await ensureUser({ ...e, rol: "empleado", encargado_id: encargadoIds[e.equipo] }));
+
+  const stations = []; // [{ id, nombre, encargadoId, empleadoIds }]
+  const companyIds = [];
+  for (const e of EMPRESAS) {
+    const companyId = await ensureCompany(e, jefeId);
+    companyIds.push(companyId);
+    for (const s of e.estaciones) {
+      const stationId = await ensureStation(companyId, s);
+      stations.push({ id: stationId, nombre: `${e.nombre} › ${s.nombre}` });
+    }
   }
-  return { jefeId, encargadoIds, empleadoIds };
+
+  for (const [i, st] of stations.entries()) {
+    console.log(`\n${st.nombre}:`);
+    const p = PERSONAL[i];
+    st.encargadoId = await ensureUser({ ...p.encargado, rol: "encargado", station_id: st.id });
+    st.empleadoIds = [];
+    for (const emp of p.empleados) {
+      st.empleadoIds.push(await ensureUser({ ...emp, rol: "empleado", station_id: st.id, encargado_id: st.encargadoId }));
+    }
+  }
+
+  await removeEmptyMigratedCompany(companyIds);
+  return { jefeId, stations };
 }
 
 // ---------------------------------------------------------------------------
-// Tareas de prueba: 15 en distintos estados. Solo se crean si no hay ninguna.
+// Tareas de prueba en distintos estados. Se crean solo en estaciones sin tareas.
 // ---------------------------------------------------------------------------
 
 // PNG liso generado en memoria, para que las entregas tengan "fotos".
@@ -188,23 +324,23 @@ const H = 3_600_000;
 const D = 24 * H;
 const at = (ms) => new Date(Date.now() + ms).toISOString();
 
-// e = índice de empleado (0-2 equipo de Martín, 3-5 equipo de Sofía)
+// st = índice de estación (0-3), e = empleado dentro de la estación (0-1)
 const TASKS = [
-  { t: "Cambiar disyuntor del tablero 3", d: "Reemplazar el disyuntor diferencial del tablero 3 del sector envasado. Sacar foto del tablero abierto, del disyuntor nuevo y del tablero cerrado con precinto.", p: "alta", e: 0, f: 8 * H, u: "Planta Norte · envasado", s: "rechazada", motivo: "Falta la foto del tablero cerrado con el precinto." },
-  { t: "Revisar pérdida en cámara de frío", d: "Hay agua en el piso frente a la cámara 2. Encontrar el origen y dejar el sector seco y señalizado.", p: "urgente", e: 0, f: -20 * H, u: "Depósito 2", s: "en_progreso" },
-  { t: "Limpieza de filtros de aire", d: "Limpiar los filtros de los 4 equipos split del primer piso. Foto de cada filtro antes y después.", p: "media", e: 1, f: 3 * D, u: "Oficinas, 1er piso", s: "pendiente" },
-  { t: "Pintar demarcación de pasillos", d: "Repintar las líneas amarillas del pasillo central.", p: "media", e: 1, f: 1 * D, u: "Depósito 1", s: "en_revision" },
-  { t: "Inventario de matafuegos", d: "Relevar el vencimiento de carga de todos los matafuegos del sector. Foto de cada tarjeta.", p: "baja", e: 2, f: 4 * D, u: "Planta Norte", s: "pendiente" },
-  { t: "Reponer señalética de salida", d: "Colocar los carteles de salida de emergencia que faltan en el primer piso.", p: "alta", e: 2, f: -2 * D, u: "Oficinas", s: "aprobada" },
-  { t: "Ajustar puerta del portón 2", d: "El portón roza contra el piso al cerrar. Ajustar las guías.", p: "media", e: 2, f: 2 * D, u: "Playa de carga", s: "en_revision" },
-  { t: "Cambio de luminarias nave 2", d: "Reemplazar los 6 tubos quemados por LED. Foto de la nave encendida.", p: "alta", e: 3, f: -3 * D, u: "Nave 2", s: "pendiente" },
-  { t: "Limpieza de canaletas", d: "Destapar las canaletas del techo del galpón antes de las lluvias.", p: "media", e: 3, f: 2 * D, u: "Galpón principal", s: "en_progreso" },
-  { t: "Control de botiquines", d: "Revisar y completar los 3 botiquines. Foto del contenido de cada uno.", p: "baja", e: 4, f: 5 * D, u: "Todos los sectores", s: "pendiente" },
-  { t: "Reparar canilla del vestuario", d: "La canilla del lavatorio 2 gotea. Cambiar el cuerito o la canilla.", p: "media", e: 4, f: -1 * D, u: "Vestuario", s: "aprobada" },
-  { t: "Ordenar depósito de herramientas", d: "Ordenar el panel de herramientas y etiquetar los estantes.", p: "baja", e: 4, f: 6 * D, u: "Depósito de herramientas", s: "en_revision" },
-  { t: "Mantenimiento autoelevador", d: "Revisar niveles de aceite y presión de cubiertas del autoelevador 1.", p: "alta", e: 5, f: 1 * D, u: "Playa de carga", s: "rechazada", motivo: "No se ve el nivel de aceite en las fotos. Sacala con el motor detenido." },
-  { t: "Cortar el pasto del ingreso", d: "Corte de pasto y bordes del ingreso principal.", p: "baja", e: 5, f: -4 * D, u: "Ingreso principal", s: "aprobada" },
-  { t: "Revisar cámaras de seguridad", d: "Verificar que las 8 cámaras graben. Foto del monitor con las 8 imágenes.", p: "urgente", e: 5, f: 10 * H, u: "Sala de monitoreo", s: "pendiente" },
+  { st: 0, e: 0, t: "Cambiar disyuntor del tablero 3", d: "Reemplazar el disyuntor diferencial del tablero 3 del sector envasado. Sacar foto del tablero abierto, del disyuntor nuevo y del tablero cerrado con precinto.", p: "alta", f: 8 * H, u: "Envasado", s: "rechazada", motivo: "Falta la foto del tablero cerrado con el precinto." },
+  { st: 0, e: 0, t: "Revisar pérdida en cámara de frío", d: "Hay agua en el piso frente a la cámara 2. Encontrar el origen y dejar el sector seco y señalizado.", p: "urgente", f: -20 * H, u: "Cámara 2", s: "en_progreso" },
+  { st: 0, e: 1, t: "Limpieza de filtros de aire", d: "Limpiar los filtros de los 4 equipos split del primer piso. Foto de cada filtro antes y después.", p: "media", f: 3 * D, u: "Oficinas, 1er piso", s: "pendiente" },
+  { st: 0, e: 1, t: "Pintar demarcación de pasillos", d: "Repintar las líneas amarillas del pasillo central.", p: "media", f: 1 * D, u: "Pasillo central", s: "en_revision" },
+  { st: 1, e: 0, t: "Inventario de matafuegos", d: "Relevar el vencimiento de carga de todos los matafuegos del sector. Foto de cada tarjeta.", p: "baja", f: 4 * D, u: "Todo el depósito", s: "pendiente" },
+  { st: 1, e: 0, t: "Reponer señalética de salida", d: "Colocar los carteles de salida de emergencia que faltan en el primer piso.", p: "alta", f: -2 * D, u: "Oficinas", s: "aprobada" },
+  { st: 1, e: 1, t: "Ajustar puerta del portón 2", d: "El portón roza contra el piso al cerrar. Ajustar las guías.", p: "media", f: 2 * D, u: "Playa de carga", s: "en_revision" },
+  { st: 1, e: 1, t: "Cambio de luminarias nave 2", d: "Reemplazar los 6 tubos quemados por LED. Foto de la nave encendida.", p: "alta", f: -3 * D, u: "Nave 2", s: "pendiente" },
+  { st: 2, e: 0, t: "Limpieza de canaletas", d: "Destapar las canaletas del techo antes de las lluvias.", p: "media", f: 2 * D, u: "Techo del local", s: "en_progreso" },
+  { st: 2, e: 0, t: "Control de botiquines", d: "Revisar y completar los 3 botiquines. Foto del contenido de cada uno.", p: "baja", f: 5 * D, u: "Todos los sectores", s: "pendiente" },
+  { st: 2, e: 1, t: "Reparar canilla del vestuario", d: "La canilla del lavatorio 2 gotea. Cambiar el cuerito o la canilla.", p: "media", f: -1 * D, u: "Vestuario", s: "aprobada" },
+  { st: 3, e: 0, t: "Ordenar depósito de herramientas", d: "Ordenar el panel de herramientas y etiquetar los estantes.", p: "baja", f: 6 * D, u: "Depósito de herramientas", s: "en_revision" },
+  { st: 3, e: 0, t: "Mantenimiento autoelevador", d: "Revisar niveles de aceite y presión de cubiertas del autoelevador 1.", p: "alta", f: 1 * D, u: "Playa de carga", s: "rechazada", motivo: "No se ve el nivel de aceite en las fotos. Sacala con el motor detenido." },
+  { st: 3, e: 1, t: "Cortar el pasto del ingreso", d: "Corte de pasto y bordes del ingreso principal.", p: "baja", f: -4 * D, u: "Ingreso principal", s: "aprobada" },
+  { st: 3, e: 1, t: "Revisar cámaras de seguridad", d: "Verificar que las 8 cámaras graben. Foto del monitor con las 8 imágenes.", p: "urgente", f: 10 * H, u: "Sala de monitoreo", s: "pendiente" },
 ];
 
 async function uploadPhotos(taskId, empleadoId, count, color) {
@@ -236,16 +372,7 @@ async function addSubmission(taskId, empleadoId, comentario, nFotos, color) {
   return sub.id;
 }
 
-async function seedTasks({ jefeId, encargadoIds, empleadoIds }) {
-  const { count, error } = await supabase
-    .from("tasks")
-    .select("id", { count: "exact", head: true })
-    .eq("org_id", ORG_ID);
-  if (error) throw error;
-  if (count > 0) {
-    console.log(`\nTareas: ya hay ${count}, no se crean tareas de prueba.`);
-    return;
-  }
+async function seedTasks({ jefeId, stations }) {
   const { error: bucketErr } = await supabase.storage.getBucket("evidencias");
   if (bucketErr) {
     console.log(
@@ -254,53 +381,121 @@ async function seedTasks({ jefeId, encargadoIds, empleadoIds }) {
     );
     return;
   }
-  console.log("\nTareas:");
-  for (const [i, x] of TASKS.entries()) {
-    const empleado = empleadoIds[x.e];
-    const encargado = encargadoIds[x.e < 3 ? 0 : 1];
-    const creador = i % 5 === 0 ? jefeId : encargado;
-    // Con service_role el trigger permite crear la tarea directamente en su estado.
-    const { data: task, error: tErr } = await supabase
+  for (const [si, st] of stations.entries()) {
+    const { count, error } = await supabase
       .from("tasks")
-      .insert({
-        titulo: x.t,
-        descripcion: x.d,
-        prioridad: x.p,
-        fecha_limite: at(x.f),
-        ubicacion: x.u,
-        estado: x.s,
-        creado_por: creador,
-        asignado_a: empleado,
-        org_id: ORG_ID,
-      })
-      .select("id")
-      .single();
-    if (tErr) throw tErr;
+      .select("id", { count: "exact", head: true })
+      .eq("station_id", st.id);
+    if (error) throw error;
+    if (count > 0) {
+      console.log(`\nTareas de ${st.nombre}: ya hay ${count}, no se crean.`);
+      continue;
+    }
+    console.log(`\nTareas de ${st.nombre}:`);
+    for (const [i, x] of TASKS.filter((t) => t.st === si).entries()) {
+      const empleado = st.empleadoIds[x.e];
+      const creador = i % 3 === 0 ? jefeId : st.encargadoId;
+      // Con service_role el trigger permite crear la tarea directamente en su estado.
+      const { data: task, error: tErr } = await supabase
+        .from("tasks")
+        .insert({
+          titulo: x.t,
+          descripcion: x.d,
+          prioridad: x.p,
+          fecha_limite: at(x.f),
+          ubicacion: x.u,
+          estado: x.s,
+          creado_por: creador,
+          asignado_a: empleado,
+          org_id: ORG_ID,
+          station_id: st.id,
+        })
+        .select("id")
+        .single();
+      if (tErr) throw tErr;
 
-    try {
-    if (x.s === "en_revision") {
-      await addSubmission(task.id, empleado, "Terminé el trabajo. Dejo las fotos de cómo quedó.", 2, [70, 110, 160]);
+      try {
+        if (x.s === "en_revision") {
+          await addSubmission(task.id, empleado, "Terminé el trabajo. Dejo las fotos de cómo quedó.", 2, [70, 110, 160]);
+        }
+        if (x.s === "aprobada") {
+          const sub = await addSubmission(task.id, empleado, "Listo, quedó hecho y probado.", 2, [60, 130, 90]);
+          await supabase.from("task_reviews").insert({ submission_id: sub, revisor_id: st.encargadoId, resultado: "aprobada" });
+        }
+        if (x.s === "rechazada") {
+          const sub = await addSubmission(task.id, empleado, "Hecho. Adjunto las fotos del trabajo.", 1, [150, 90, 70]);
+          await supabase
+            .from("task_reviews")
+            .insert({ submission_id: sub, revisor_id: st.encargadoId, resultado: "rechazada", motivo: x.motivo });
+        }
+      } catch (err) {
+        await supabase.from("tasks").delete().eq("id", task.id); // limpieza: borra la tarea y su entrega
+        throw err;
+      }
+      console.log(`  ✔ ${x.t} (${x.s})`);
     }
-    if (x.s === "aprobada") {
-      const sub = await addSubmission(task.id, empleado, "Listo, quedó hecho y probado.", 2, [60, 130, 90]);
-      await supabase.from("task_reviews").insert({ submission_id: sub, revisor_id: encargado, resultado: "aprobada" });
-    }
-    if (x.s === "rechazada") {
-      const sub = await addSubmission(task.id, empleado, "Hecho. Adjunto las fotos del trabajo.", 1, [150, 90, 70]);
-      await supabase
-        .from("task_reviews")
-        .insert({ submission_id: sub, revisor_id: encargado, resultado: "rechazada", motivo: x.motivo });
-    }
-    } catch (err) {
-      await supabase.from("tasks").delete().eq("id", task.id); // limpieza: borra la tarea y su entrega
-      throw err;
-    }
-    console.log(`  ✔ ${x.t} (${x.s})`);
   }
 }
 
+// ---------------------------------------------------------------------------
+// Tareas repetitivas de ejemplo (st = estación, e = empleado de la estación).
+// Solo en estaciones que todavía no tienen series.
+// ---------------------------------------------------------------------------
+const SERIES = [
+  { st: 0, e: 0, t: "Limpieza de baños", d: "Limpieza completa de los baños del sector. Foto de cada baño terminado.", p: "media", frecuencia: "diaria", hora: "10:00", u: "Baños planta baja" },
+  { st: 0, e: 1, t: "Control de matafuegos", d: "Revisar presión y precinto de todos los matafuegos. Foto de cada manómetro.", p: "alta", frecuencia: "semanal", dias: [1], hora: "12:00", u: "Toda la planta" },
+  { st: 1, e: 0, t: "Inventario de insumos", d: "Contar insumos de limpieza y seguridad y cargar faltantes. Foto de la planilla completa.", p: "media", frecuencia: "mensual", diaMes: 1, hora: "17:00", u: "Depósito de insumos" },
+  { st: 1, e: 1, t: "Revisión de luces de emergencia", d: "Probar cada luz de emergencia cortando la alimentación. Foto de cada una encendida.", p: "alta", frecuencia: "cada_x_dias", intervalo: 3, hora: "16:00", u: "Pasillos y salidas" },
+  { st: 2, e: 0, t: "Apertura y checklist del local", d: "Abrir el local, encender equipos y completar el checklist de apertura. Foto del checklist.", p: "urgente", frecuencia: "semanal", dias: [1, 2, 3, 4, 5], hora: "09:00", u: "Local" },
+  { st: 3, e: 0, t: "Limpieza de vestuarios", d: "Limpieza y reposición de papel y jabón en los vestuarios.", p: "baja", frecuencia: "diaria", hora: "18:00", u: "Vestuarios" },
+  { st: 3, e: 1, t: "Riego del ingreso", d: "Regar canteros y césped del ingreso. Foto general al terminar.", p: "baja", frecuencia: "cada_x_dias", intervalo: 2, hora: "08:30", u: "Ingreso principal" },
+];
+
+const todayAR = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+async function seedSeries({ stations }) {
+  const { error: tblErr } = await supabase.from("task_templates").select("id", { head: true, count: "exact" }).limit(1);
+  if (tblErr) {
+    console.log("\nTareas repetitivas: se saltean (falta la migración 0009_recurrencia.sql).");
+    return;
+  }
+  for (const [si, st] of stations.entries()) {
+    const { count } = await supabase.from("task_templates").select("id", { count: "exact", head: true }).eq("station_id", st.id);
+    if (count > 0) {
+      console.log(`\nTareas repetitivas de ${st.nombre}: ya hay ${count}, no se crean.`);
+      continue;
+    }
+    console.log(`\nTareas repetitivas de ${st.nombre}:`);
+    for (const s of SERIES.filter((x) => x.st === si)) {
+      const { error } = await supabase.from("task_templates").insert({
+        org_id: ORG_ID,
+        station_id: st.id,
+        creado_por: st.encargadoId,
+        asignado_a: st.empleadoIds[s.e],
+        titulo: s.t,
+        descripcion: s.d,
+        prioridad: s.p,
+        ubicacion: s.u,
+        frecuencia: s.frecuencia,
+        dias_semana: s.dias ?? null,
+        dia_mes: s.diaMes ?? null,
+        intervalo_dias: s.intervalo ?? null,
+        hora_limite: s.hora,
+        fecha_inicio: todayAR(),
+      });
+      if (error) throw new Error(`Serie "${s.t}": ${error.message}`);
+      console.log(`  ✔ ${s.t} (${s.frecuencia})`);
+    }
+  }
+  // Genera ya las repeticiones de hoy (después lo hace pg_cron cada 15 minutos).
+  const { data: n, error } = await supabase.rpc("generate_recurring_tasks");
+  if (error) throw new Error(`No se pudieron generar las repeticiones (${error.message})`);
+  console.log(`\nRepeticiones generadas para hoy: ${n ?? 0}`);
+}
+
 try {
-  const ids = await seedUsers();
+  const ids = await seedStructure();
   // Se muestra YA: si algo falla después, la contraseña no se pierde.
   if (created + passwordsChanged > 0) {
     console.log(`\n>> Contraseña de las cuentas nuevas o reseteadas: ${PASSWORD}`);
@@ -309,6 +504,7 @@ try {
     console.log("\nUsuarios sin cambios (usá --reset-passwords para cambiar las contraseñas).");
   }
   await seedTasks(ids);
+  await seedSeries(ids);
   console.log("\nListo.");
 } catch (err) {
   console.error("✘ Error en el seed:", err.message ?? err);

@@ -14,6 +14,26 @@ export type Organization = {
   nombre: string;
   slug: string;
   activo: boolean;
+  created_at: string;
+};
+
+export type Company = {
+  id: string;
+  org_id: string;
+  owner_id: string | null;
+  nombre: string;
+  telefono: string | null;
+  direccion: string | null;
+  timezone: string;
+  created_at: string;
+};
+
+export type Station = {
+  id: string;
+  company_id: string;
+  nombre: string;
+  telefono: string | null;
+  direccion: string | null;
   codigo_union: string; // solo legible con service_role (los usuarios usan get_codigo_union)
   union_activa: boolean;
   created_at: string;
@@ -30,8 +50,10 @@ export type RegistroIntento = {
 export type Profile = {
   id: string;
   org_id: string | null;
+  station_id: string | null;
   nombre: string;
   email: string;
+  telefono: string | null;
   rol: UserRole;
   encargado_id: string | null;
   activo: boolean;
@@ -41,6 +63,7 @@ export type Profile = {
 export type Task = {
   id: string;
   org_id: string;
+  station_id: string;
   titulo: string;
   descripcion: string;
   prioridad: TaskPriority;
@@ -49,6 +72,33 @@ export type Task = {
   estado: TaskStatus;
   creado_por: string;
   asignado_a: string;
+  template_id: string | null;
+  fecha_ocurrencia: string | null; // YYYY-MM-DD
+  created_at: string;
+  updated_at: string;
+};
+
+export type TaskFrequency = "diaria" | "semanal" | "mensual" | "cada_x_dias";
+
+export type TaskTemplate = {
+  id: string;
+  org_id: string;
+  station_id: string;
+  creado_por: string;
+  asignado_a: string;
+  titulo: string;
+  descripcion: string;
+  prioridad: TaskPriority;
+  ubicacion: string | null;
+  frecuencia: TaskFrequency;
+  dias_semana: number[] | null; // 1 = lunes … 7 = domingo
+  dia_mes: number | null;
+  intervalo_dias: number | null;
+  hora_limite: string; // HH:MM:SS
+  fecha_inicio: string; // YYYY-MM-DD
+  fecha_fin: string | null;
+  pausada: boolean;
+  ultima_generada: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -108,18 +158,52 @@ export type Database = {
     Tables: {
       organizations: Table<
         Organization,
-        Pick<Organization, "nombre" | "slug"> & Partial<Pick<Organization, "activo" | "codigo_union" | "union_activa">>
+        Pick<Organization, "nombre" | "slug"> & Partial<Pick<Organization, "activo">>
+      >;
+      companies: Table<
+        Company,
+        Pick<Company, "nombre"> & Partial<Pick<Company, "org_id" | "owner_id" | "telefono" | "direccion" | "timezone">>
+      >;
+      stations: Table<
+        Station,
+        Pick<Station, "company_id" | "nombre"> & Partial<Pick<Station, "telefono" | "direccion" | "codigo_union" | "union_activa">>
       >;
       registro_intentos: Table<RegistroIntento, Pick<RegistroIntento, "ip" | "tipo"> & Partial<Pick<RegistroIntento, "exito">>>;
       profiles: Table<
         Profile,
-        Omit<Profile, "created_at" | "activo" | "encargado_id" | "org_id"> &
-          Partial<Pick<Profile, "activo" | "encargado_id" | "org_id">>
+        Omit<Profile, "created_at" | "activo" | "encargado_id" | "org_id" | "station_id" | "telefono"> &
+          Partial<Pick<Profile, "activo" | "encargado_id" | "org_id" | "station_id" | "telefono">>
       >;
       tasks: Table<
         Task,
         Pick<Task, "titulo" | "creado_por" | "asignado_a"> &
-          Partial<Omit<Task, "id" | "created_at" | "updated_at" | "estado" | "org_id">> & { org_id?: string; estado?: Task["estado"] }
+          Partial<Omit<Task, "id" | "created_at" | "updated_at" | "estado" | "org_id" | "station_id" | "template_id" | "fecha_ocurrencia">> & {
+            template_id?: string | null;
+            fecha_ocurrencia?: string | null;
+            org_id?: string;
+            station_id?: string;
+            estado?: Task["estado"];
+          }
+      >;
+      task_templates: Table<
+        TaskTemplate,
+        Pick<TaskTemplate, "titulo" | "creado_por" | "asignado_a" | "frecuencia" | "fecha_inicio"> &
+          Partial<
+            Pick<
+              TaskTemplate,
+              | "org_id"
+              | "station_id"
+              | "descripcion"
+              | "prioridad"
+              | "ubicacion"
+              | "dias_semana"
+              | "dia_mes"
+              | "intervalo_dias"
+              | "hora_limite"
+              | "fecha_fin"
+              | "pausada"
+            >
+          >
       >;
       task_submissions: Table<TaskSubmission>;
       submission_photos: Table<SubmissionPhoto>;
@@ -130,21 +214,25 @@ export type Database = {
     Functions: {
       start_task: { Args: { p_task: string }; Returns: Task };
       get_task_detail: { Args: { p_task: string }; Returns: TaskDetail | null };
-      get_codigo_union: { Args: Record<string, never>; Returns: { codigo: string; activo: boolean }[] };
-      regenerar_codigo_union: { Args: Record<string, never>; Returns: string };
-      set_union_activa: { Args: { p_activa: boolean }; Returns: boolean };
+      get_codigo_union: { Args: { p_station: string }; Returns: { codigo: string; activo: boolean }[] };
+      regenerar_codigo_union: { Args: { p_station: string }; Returns: string };
+      set_union_activa: { Args: { p_station: string; p_activa: boolean }; Returns: boolean };
       submit_task: { Args: { p_task: string; p_comentario: string; p_paths: string[] }; Returns: string };
       review_submission: {
         Args: { p_submission: string; p_resultado: ReviewResult; p_motivo?: string | null };
         Returns: Task;
       };
       current_user_role: { Args: Record<string, never>; Returns: UserRole | null };
+      generate_template_now: { Args: { p_template: string }; Returns: number };
+      delete_task_template: { Args: { p_template: string }; Returns: number };
+      generate_recurring_tasks: { Args: Record<string, never>; Returns: number };
     };
     Enums: {
       user_role: UserRole;
       task_priority: TaskPriority;
       task_status: TaskStatus;
       review_result: ReviewResult;
+      task_frequency: TaskFrequency;
     };
     CompositeTypes: { [_ in never]: never };
   };

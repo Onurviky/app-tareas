@@ -71,6 +71,8 @@ export async function crearCuenta(opts: {
   password: string;
   rol: "jefe" | "empleado";
   orgId: string;
+  /** Estación del empleado (el jefe/dueño no tiene estación). */
+  stationId: string | null;
 }): Promise<Resultado> {
   const admin = createAdminClient();
   let userId: string;
@@ -101,7 +103,14 @@ export async function crearCuenta(opts: {
 
   const { error: upErr } = await admin
     .from("profiles")
-    .update({ nombre: opts.nombre, rol: opts.rol, org_id: opts.orgId, encargado_id: null, activo: true })
+    .update({
+      nombre: opts.nombre,
+      rol: opts.rol,
+      org_id: opts.orgId,
+      station_id: opts.rol === "jefe" ? null : opts.stationId,
+      encargado_id: null,
+      activo: true,
+    })
     .eq("id", userId);
   if (upErr) {
     await admin.auth.admin.deleteUser(userId);

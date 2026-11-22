@@ -14,7 +14,15 @@ import { initials, ROLE_LABEL } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
 import { createPersona, resetPassword, setActivo, updatePersona } from "./actions";
 
-type Person = { id: string; nombre: string; email: string; rol: UserRole; encargado_id: string | null; activo: boolean };
+type Person = {
+  id: string;
+  nombre: string;
+  email: string;
+  telefono: string | null;
+  rol: UserRole;
+  encargado_id: string | null;
+  activo: boolean;
+};
 
 type Dialog =
   | { kind: "create" }
@@ -114,7 +122,8 @@ export function PeopleManager({ people, meId }: { people: Person[]; meId: string
                             {p.nombre} {isMe && <span className="text-sm font-normal text-ink-faint">(vos)</span>}
                           </p>
                           <p className="truncate text-sm text-ink-soft">
-                            {p.email} · {detail}
+                            {p.email}
+                            {p.telefono && ` · ${p.telefono}`} · {detail}
                           </p>
                         </div>
                       </div>
@@ -190,6 +199,7 @@ function PersonForm({
   const editing = !!person;
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
+  const [telefono, setTelefono] = useState("");
   const [rol, setRol] = useState<UserRole>("empleado");
   const [encargadoId, setEncargadoId] = useState("");
   const [touched, setTouched] = useState(false);
@@ -202,6 +212,7 @@ function PersonForm({
     setLastKey(key);
     setNombre(person?.nombre ?? "");
     setEmail(person?.email ?? "");
+    setTelefono(person?.telefono ?? "");
     setRol(person?.rol ?? "empleado");
     setEncargadoId(person?.encargado_id ?? "");
     setTouched(false);
@@ -219,12 +230,12 @@ function PersonForm({
     start(async () => {
       const enc = rol === "empleado" && encargadoId ? encargadoId : null;
       if (editing) {
-        const res = await updatePersona({ id: person!.id, rol, encargado_id: enc });
+        const res = await updatePersona({ id: person!.id, rol, telefono, encargado_id: enc });
         if (!res.ok) return setError(res.error);
         toast(res.message ?? "Listo.");
         onClose();
       } else {
-        const res = await createPersona({ nombre, email, rol, encargado_id: enc });
+        const res = await createPersona({ nombre, email, telefono, rol, encargado_id: enc });
         if (!res.ok) return setError(res.error);
         toast(res.message ?? "Listo.");
         onCreated(nombre.trim(), email.trim().toLowerCase(), res.data!.password);
@@ -238,7 +249,9 @@ function PersonForm({
       open={open}
       onClose={onClose}
       title={editing ? `Editar a ${person!.nombre}` : "Agregar persona"}
-      description={editing ? "Cambiá su rol o su equipo." : "Le vamos a generar una contraseña temporal para que se la pases."}
+      description={
+        editing ? "Cambiá su teléfono, su rol o su equipo." : "Le vamos a generar una contraseña temporal para que se la pases."
+      }
     >
       <form onSubmit={submit} noValidate className="space-y-5">
         {!editing && (
@@ -264,6 +277,20 @@ function PersonForm({
           </>
         )}
 
+        <Field label="Teléfono" optional help="Para ubicarlo rápido. Más adelante también para avisos.">
+          {(a11y) => (
+            <input
+              {...a11y}
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              value={telefono}
+              onChange={(e) => setTelefono(e.target.value)}
+              className={cn(inputClass, "h-11")}
+            />
+          )}
+        </Field>
+
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-ink">Rol</legend>
           <div className="grid grid-cols-3 gap-2">
@@ -285,7 +312,7 @@ function PersonForm({
               ? "Ve y entrega solo sus tareas."
               : rol === "encargado"
                 ? "Asigna y revisa tareas de su equipo."
-                : "Ve todo, asigna a cualquiera y gestiona personas."}
+                : "Dueño: ve todas las empresas y estaciones, asigna a cualquiera y gestiona personas."}
           </p>
         </fieldset>
 

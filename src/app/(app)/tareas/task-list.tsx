@@ -4,7 +4,7 @@ import Link from "next/link";
 const MotionLink = motion.create(Link);
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { CalendarClock, ChevronRight, ClipboardPlus, Inbox, PartyPopper, Search, UserRound } from "lucide-react";
+import { CalendarClock, ChevronRight, ClipboardPlus, Inbox, PartyPopper, Repeat, Search, UserRound } from "lucide-react";
 import { ButtonLink } from "@/components/kit/button";
 import { CountUp } from "@/components/kit/count-up";
 import { EmptyState, OverdueBadge, PriorityLabel, StatusBadge } from "@/components/kit/task-bits";
@@ -227,6 +227,12 @@ function TaskRow({ task, index, assignee }: { task: Task; index: number; assigne
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge estado={task.estado} />
             {overdue && <OverdueBadge />}
+            {task.template_id && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-soft">
+                <Repeat className="size-3.5" aria-hidden />
+                Se repite
+              </span>
+            )}
           </div>
           <p className="font-medium text-ink">{task.titulo}</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">

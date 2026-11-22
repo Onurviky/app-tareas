@@ -1,7 +1,9 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { STATION_COOKIE } from "@/lib/estacion";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { enviarConfirmacion, siteUrl } from "@/lib/email";
@@ -83,23 +85,56 @@ export async function crearEmpresa(_prev: RegistroState, fd: FormData): Promise<
     .single();
   if (error || !org) return { error: "No pudimos crear la empresa. Probá de nuevo en unos minutos.", values };
 
-  const cuenta = await crearCuenta({ nombre, email, password, rol: "jefe", orgId: org.id });
+  // Deshace todo el alta (no dejar cuentas ni empresas sin dueño).
+  const deshacer = async (userId?: string) => {
+    if (userId) await borrarCuenta(userId);
+    const { data: comps } = await admin.from("companies").select("id").eq("org_id", org.id);
+    const ids = (comps ?? []).map((c) => c.id);
+    if (ids.length) {
+      await admin.from("stations").delete().in("company_id", ids);
+      await admin.from("companies").delete().in("id", ids);
+    }
+    await admin.from("organizations").delete().eq("id", org.id);
+  };
+
+  const cuenta = await crearCuenta({ nombre, email, password, rol: "jefe", orgId: org.id, stationId: null });
   if (!cuenta.ok) {
-    await admin.from("organizations").delete().eq("id", org.id); // no dejar empresas sin dueño
+    await deshacer();
     return { error: cuenta.error, values };
   }
 
+  // Primera empresa (el dueño es quien se registra) con su "Estación principal".
+  const { data: company } = await admin
+    .from("companies")
+    .insert({ org_id: org.id, owner_id: cuenta.id, nombre: empresa })
+    .select("id")
+    .single();
+  const { data: station } = company
+    ? await admin.from("stations").insert({ company_id: company.id, nombre: "Estación principal" }).select("id").single()
+    : { data: null };
+  if (!company || !station) {
+    await deshacer(cuenta.id);
+    return { error: "No pudimos crear la empresa. Probá de nuevo en unos minutos.", values };
+  }
+
   if (cuenta.requiereConfirmacion) {
-    const enviado = await confirmarPorEmail(cuenta, { email, nombre, empresa, next: "/personas?bienvenida=1" });
+    const enviado = await confirmarPorEmail(cuenta, { email, nombre, empresa, next: "/empresas" });
     if (!enviado) {
-      await borrarCuenta(cuenta.id);
-      await admin.from("organizations").delete().eq("id", org.id);
+      await deshacer(cuenta.id);
       return { error: "No pudimos mandarte el email de confirmación. Revisá la dirección y probá de nuevo.", values };
     }
     return { enviado: email };
   }
 
   await iniciarSesion(email, password);
+  // Entra directo a su estación para compartir el código con el equipo.
+  (await cookies()).set(STATION_COOKIE, station.id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
   redirect("/personas?bienvenida=1");
 }
 
@@ -130,13 +165,21 @@ export async function unirseConCodigo(_prev: RegistroState, fd: FormData): Promi
 
   const { codigo, nombre, email, password } = parsed.data;
   const admin = createAdminClient();
-  const { data: org } = await admin
-    .from("organizations")
-    .select("id, nombre, activo, union_activa")
+  // El código es de una estación: la persona entra directo ahí.
+  const { data: found } = await admin
+    .from("stations")
+    .select("id, nombre, union_activa, company:companies(nombre, org_id, organization:organizations(activo))")
     .eq("codigo_union", codigo)
     .maybeSingle();
+  const st = found as unknown as {
+    id: string;
+    nombre: string;
+    union_activa: boolean;
+    company: { nombre: string; org_id: string; organization: { activo: boolean } | null } | null;
+  } | null;
+  const org = st?.company ? { id: st.company.org_id, nombre: `${st.company.nombre} · ${st.nombre}` } : null;
   // Mismo mensaje si el código no existe o está apagado: no revela qué códigos son válidos.
-  if (!org || !org.activo || !org.union_activa) {
+  if (!st || !org || !st.union_activa || !st.company?.organization?.activo) {
     return {
       error: "Ese código no es válido o ya no está habilitado. Pedile el código actual a tu jefe.",
       fields: { codigo: "Código no válido." },
@@ -144,7 +187,7 @@ export async function unirseConCodigo(_prev: RegistroState, fd: FormData): Promi
     };
   }
 
-  const cuenta = await crearCuenta({ nombre, email, password, rol: "empleado", orgId: org.id });
+  const cuenta = await crearCuenta({ nombre, email, password, rol: "empleado", orgId: org.id, stationId: st.id });
   if (!cuenta.ok) return { error: cuenta.error, values };
 
   if (cuenta.requiereConfirmacion) {

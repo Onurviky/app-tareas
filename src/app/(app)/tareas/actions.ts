@@ -61,3 +61,44 @@ export async function deleteTask(taskId: string): Promise<ActionResult> {
   revalidatePath("/tareas");
   return { ok: true, message: "Eliminaste la tarea." };
 }
+
+// ---------------------------------------------------------------------------
+// Series (tareas repetitivas)
+// ---------------------------------------------------------------------------
+export async function setSeriesPaused(templateId: string, pausada: boolean): Promise<ActionResult> {
+  if (!uuid.safeParse(templateId).success) return { ok: false, error: "Serie inválida." };
+  const supabase = await createClient();
+  // RLS: solo el dueño o el encargado del equipo. Al reanudar, la base no
+  // recupera los días que estuvo pausada.
+  const { data, error } = await supabase
+    .from("task_templates")
+    .update({ pausada })
+    .eq("id", templateId)
+    .select("id")
+    .maybeSingle();
+  if (error) return { ok: false, error: friendlyError(error) };
+  if (!data) return { ok: false, error: "No encontramos la serie o ya no es de tu equipo." };
+  if (!pausada) await supabase.rpc("generate_template_now", { p_template: templateId });
+  revalidatePath("/tareas");
+  revalidatePath("/tareas/series");
+  return {
+    ok: true,
+    message: pausada ? "Pausaste la serie. No se van a crear repeticiones nuevas." : "Reanudaste la serie.",
+  };
+}
+
+export async function deleteSeries(templateId: string): Promise<ActionResult> {
+  if (!uuid.safeParse(templateId).success) return { ok: false, error: "Serie inválida." };
+  const supabase = await createClient();
+  const { data: borradas, error } = await supabase.rpc("delete_task_template", { p_template: templateId });
+  if (error) return { ok: false, error: friendlyError(error) };
+  revalidatePath("/tareas");
+  revalidatePath("/tareas/series");
+  return {
+    ok: true,
+    message:
+      borradas && borradas > 0
+        ? `Eliminaste la serie y ${borradas === 1 ? "la repetición de hoy sin empezar" : `${borradas} repeticiones sin empezar`}.`
+        : "Eliminaste la serie. Las repeticiones anteriores se conservan.",
+  };
+}
