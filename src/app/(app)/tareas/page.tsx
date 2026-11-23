@@ -3,7 +3,8 @@ import { requireStation } from "@/lib/estacion";
 import { createClient } from "@/lib/supabase/server";
 import { Repeat } from "lucide-react";
 import { Alert } from "@/components/kit/field";
-import { ButtonLink } from "@/components/kit/button";
+import Link from "next/link";
+import { buttonClass } from "@/components/kit/button-styles";
 import { TaskList } from "./task-list";
 
 export const metadata: Metadata = { title: "Tareas" };
@@ -36,9 +37,11 @@ export default async function TareasPage({ searchParams }: { searchParams: Promi
         </p>
       </div>
         {profile.rol !== "empleado" && (
-          <ButtonLink href="/tareas/series" variant="secondary" icon={Repeat}>
-            Tareas repetitivas
-          </ButtonLink>
+          // Link común: un componente de servidor no puede pasarle un ícono a ButtonLink (es de cliente).
+          <Link href="/tareas/series" className={buttonClass("secondary")}>
+            <Repeat className="size-5" aria-hidden />
+            <span>Tareas repetitivas</span>
+          </Link>
         )}
       </div>
 

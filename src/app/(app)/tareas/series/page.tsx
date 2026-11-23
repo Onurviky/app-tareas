@@ -4,7 +4,7 @@ import { ArrowLeft, Plus, Repeat } from "lucide-react";
 import { requireStation } from "@/lib/estacion";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/kit/field";
-import { ButtonLink } from "@/components/kit/button";
+import { buttonClass } from "@/components/kit/button-styles";
 import { EmptyState } from "@/components/kit/task-bits";
 import { describeRule, formatDay, nextOccurrence, todayIn } from "@/lib/recurrence";
 import { SeriesList, type SeriesView } from "./series-list";
@@ -52,9 +52,11 @@ export default async function SeriesPage() {
             llega al empleado el mismo día como una tarea nueva.
           </p>
         </div>
-        <ButtonLink href="/asignar?repetir=1" icon={Plus}>
-          Nueva tarea repetitiva
-        </ButtonLink>
+        {/* Link común: un componente de servidor no puede pasarle un ícono a ButtonLink (es de cliente). */}
+        <Link href="/asignar?repetir=1" className={buttonClass("primary")}>
+          <Plus className="size-5" aria-hidden />
+          <span>Nueva tarea repetitiva</span>
+        </Link>
       </div>
 
       {error ? (
