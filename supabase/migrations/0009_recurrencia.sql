@@ -15,9 +15,17 @@
 -- ---------------------------------------------------------------------
 -- 1. Tabla de series
 -- ---------------------------------------------------------------------
-create type public.task_frequency as enum ('diaria', 'semanal', 'mensual', 'cada_x_dias');
+-- Se puede volver a correr entera sin problemas: completa lo que falte.
+do $$
+begin
+  if not exists (select 1 from pg_type t join pg_namespace n on n.oid = t.typnamespace
+                 where t.typname = 'task_frequency' and n.nspname = 'public') then
+    create type public.task_frequency as enum ('diaria', 'semanal', 'mensual', 'cada_x_dias');
+  end if;
+end;
+$$;
 
-create table public.task_templates (
+create table if not exists public.task_templates (
   id               uuid primary key default gen_random_uuid(),
   org_id           uuid not null references public.organizations (id) on delete restrict,
   station_id       uuid not null references public.stations (id) on delete restrict,
@@ -46,16 +54,16 @@ create table public.task_templates (
   ),
   constraint fin_despues_de_inicio check (fecha_fin is null or fecha_fin >= fecha_inicio)
 );
-create index task_templates_station_idx  on public.task_templates (station_id);
-create index task_templates_asignado_idx on public.task_templates (asignado_a);
+create index if not exists task_templates_station_idx  on public.task_templates (station_id);
+create index if not exists task_templates_asignado_idx on public.task_templates (asignado_a);
 alter table public.task_templates enable row level security;
 
 -- ---------------------------------------------------------------------
 -- 2. Repeticiones en tasks
 -- ---------------------------------------------------------------------
-alter table public.tasks add column template_id uuid references public.task_templates (id) on delete set null;
-alter table public.tasks add column fecha_ocurrencia date;
-create unique index tasks_template_ocurrencia_key on public.tasks (template_id, fecha_ocurrencia) where template_id is not null;
+alter table public.tasks add column if not exists template_id uuid references public.task_templates (id) on delete set null;
+alter table public.tasks add column if not exists fecha_ocurrencia date;
+create unique index if not exists tasks_template_ocurrencia_key on public.tasks (template_id, fecha_ocurrencia) where template_id is not null;
 
 -- ---------------------------------------------------------------------
 -- 3. Funciones auxiliares
@@ -184,6 +192,7 @@ begin
 end;
 $$;
 
+drop trigger if exists task_templates_validate on public.task_templates;
 create trigger task_templates_validate
   before insert or update on public.task_templates
   for each row execute function public.validate_template();
@@ -217,6 +226,7 @@ begin
 end;
 $$;
 
+drop trigger if exists task_templates_sync_instances on public.task_templates;
 create trigger task_templates_sync_instances
   after update on public.task_templates
   for each row execute function public.sync_template_instances();
@@ -240,6 +250,7 @@ begin
 end;
 $$;
 
+drop trigger if exists tasks_protect_recurrence on public.tasks;
 create trigger tasks_protect_recurrence
   before insert or update on public.tasks
   for each row execute function public.protect_task_recurrence();
@@ -389,6 +400,9 @@ grant execute on function public.delete_task_template(uuid) to authenticated;
 -- 6. RLS de series: mismas reglas que las tareas. Los empleados no ven
 --    las series (ven cada repetición como una tarea más).
 -- ---------------------------------------------------------------------
+drop policy if exists task_templates_select on public.task_templates;
+drop policy if exists task_templates_insert on public.task_templates;
+drop policy if exists task_templates_update on public.task_templates;
 create policy task_templates_select on public.task_templates
   for select to authenticated
   using (
@@ -434,3 +448,6 @@ begin
   end if;
 end;
 $$;
+
+-- Que la API (PostgREST) vea ya la tabla y las columnas nuevas.
+notify pgrst, 'reload schema';
