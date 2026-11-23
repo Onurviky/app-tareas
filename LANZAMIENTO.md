@@ -27,6 +27,10 @@ No uses el proyecto de desarrollo: tiene usuarios demo y su región no se puede 
      select public.configure_notifications('https://tareas.tuempresa.com/api/cron/notificaciones', 'TU_CRON_SECRET');
      ```
      Los emails usan Resend (paso 3b). Sin Resend, los avisos igual aparecen en la campanita de la app.
+   - **0012 (términos y reglamento)** crea el bucket privado `reglamentos`. Después de correrla, todos tienen que
+     aceptar los términos al próximo ingreso. El texto está en `src/components/legal/terms-content.tsx` (es un
+     modelo: hacelo revisar por un abogado). Para publicar una versión nueva, cambiá el texto y `TERMS_VERSION`
+     en `src/lib/legal.ts`.
    - **0009 (tareas repetitivas)** programa con **pg_cron** un job cada 15 minutos que crea las repeticiones del día.
      Si al correrla aparece el aviso "pg_cron no está disponible", activá la extensión en
      **Database → Extensions → pg_cron** y volvé a correr la 0009. Para verificar el job:

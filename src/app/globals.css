@@ -134,3 +134,28 @@
     background-color: rgb(17 27 45 / 0.9);
   }
 }
+
+/* Texto con formato del reglamento (vista y editor). */
+.rich-text {
+  color: var(--color-ink-muted);
+  line-height: 1.7;
+}
+.rich-text > * + * { margin-top: 0.75rem; }
+.rich-text h2 { color: var(--color-ink); font-size: 1.25rem; font-weight: 700; margin-top: 1.5rem; }
+.rich-text h3 { color: var(--color-ink); font-size: 1.05rem; font-weight: 600; margin-top: 1.25rem; }
+.rich-text strong { color: var(--color-ink); font-weight: 600; }
+.rich-text ul { list-style: disc; padding-left: 1.5rem; }
+.rich-text ol { list-style: decimal; padding-left: 1.5rem; }
+.rich-text li + li { margin-top: 0.25rem; }
+.rich-text blockquote { border-left: 3px solid var(--color-accent-text); padding-left: 1rem; color: var(--color-ink-soft); }
+.rich-text a { color: var(--color-accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.rich-text hr { border: 0; border-top: 1px solid var(--color-line); margin: 1.5rem 0; }
+.rich-text code { background: var(--color-subtle); border-radius: 4px; padding: 0 0.25rem; font-size: 0.9em; }
+.rich-text .ProseMirror { outline: none; min-height: 16rem; }
+.rich-text .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--color-ink-faint);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}

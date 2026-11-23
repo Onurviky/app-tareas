@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Building2, ClipboardPlus, CircleHelp, Library, ListChecks, LogOut, Users } from "lucide-react";
+import { Building2, ClipboardPlus, CircleHelp, Library, ListChecks, LogOut, ScrollText, Users } from "lucide-react";
+import { RegulationGate } from "@/components/layout/regulation-gate";
 import { logout } from "@/app/login/actions";
 import { Modal } from "@/components/kit/modal";
 import { Logo } from "@/components/layout/logo";
@@ -23,6 +24,7 @@ const NAV: NavItem[] = [
   { href: "/biblioteca", label: "Biblioteca", icon: Library, key: "b", roles: ["jefe", "encargado"] },
   { href: "/personas", label: "Personas", icon: Users, key: "p", roles: ["jefe"] },
   { href: "/empresas", label: "Empresas", icon: Building2, key: "e", roles: ["jefe"] },
+  { href: "/reglamento", label: "Reglamento", icon: ScrollText, key: "r", roles: ["jefe", "encargado", "empleado"] },
 ];
 
 function isTyping(el: EventTarget | null) {
@@ -38,8 +40,11 @@ export function AppShell({
   estacion,
   empresas,
   avisos,
+  reglamentoPendiente,
   children,
 }: {
+  /** Empleado con una versión del reglamento sin confirmar: se bloquea la app. */
+  reglamentoPendiente: boolean;
   userId: string;
   /** Campanita: últimos avisos y cantidad sin leer. */
   avisos: { items: BellItem[]; unread: number };
@@ -93,13 +98,6 @@ export function AppShell({
             </span>
           </Link>
 
-          {/* En pantallas muy anchas el selector del dueño va en la misma línea. */}
-          {empresas && (
-            <div className="hidden 2xl:block">
-              <StationSwitcher estacion={estacion} empresas={empresas} />
-            </div>
-          )}
-
           <nav aria-label="Secciones" className="hidden h-full items-stretch sm:flex">
             {items.map((item) => (
               <Link
@@ -107,14 +105,16 @@ export function AppShell({
                 href={item.href}
                 aria-current={active(item.href) ? "page" : undefined}
                 aria-keyshortcuts={item.key}
+                aria-label={item.label}
                 title={`${item.label} (tecla ${item.key.toUpperCase()})`}
                 className={cn(
-                  "relative flex items-center gap-1.5 px-3 text-sm font-semibold",
+                  "relative flex items-center gap-1.5 px-3 text-sm font-semibold xl:px-2.5",
                   active(item.href) ? "text-accent-text" : "text-ink-soft hover:text-ink",
                 )}
               >
-                <item.icon className="size-4" aria-hidden />
-                {item.label}
+                <item.icon className="size-5 xl:size-4" aria-hidden />
+                {/* Con muchas secciones, en pantallas medianas solo íconos (el nombre va en title/aria-label). */}
+                <span className={items.length > 4 ? "hidden xl:inline" : "hidden md:inline"}>{item.label}</span>
                 {active(item.href) && (
                   <motion.span
                     layoutId="nav-underline"
@@ -158,9 +158,9 @@ export function AppShell({
             </form>
           </div>
         </div>
-        {/* Pantallas más chicas: el selector del dueño va en una fila compacta, siempre visible. */}
+        {/* Selector del dueño: fila compacta propia, siempre visible. */}
         {empresas && (
-          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 pb-2 sm:px-6 2xl:hidden">
+          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 pb-2 sm:px-6">
             <span className="hidden text-xs text-ink-soft sm:inline">Trabajando en</span>
             <StationSwitcher estacion={estacion} empresas={empresas} />
           </div>
@@ -183,7 +183,7 @@ export function AppShell({
                 href={item.href}
                 aria-current={active(item.href) ? "page" : undefined}
                 className={cn(
-                  "relative flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium",
+                  "relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium",
                   active(item.href) ? "text-accent-text" : "text-ink-soft",
                 )}
               >
@@ -201,6 +201,8 @@ export function AppShell({
           ))}
         </ul>
       </nav>
+
+      <RegulationGate pending={reglamentoPendiente} />
 
       <Modal open={helpOpen} onClose={closeHelp} title="Ayuda" description="Cómo usar la app y atajos de teclado.">
         <div className="space-y-6 text-sm text-ink-muted">

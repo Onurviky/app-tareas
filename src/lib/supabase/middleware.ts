@@ -6,7 +6,8 @@ import type { Database } from "@/lib/database.types";
 const PUBLIC_PATHS = ["/login", "/registro", "/unirme", "/recuperar"];
 // Links de los emails: funcionan con o sin sesión abierta. El envío de avisos
 // (/api/cron) se autentica con CRON_SECRET, no con sesión.
-const ALWAYS_OPEN = ["/auth/confirmar", "/api/cron/"];
+// /terminos es pública (con o sin sesión); /terminos/aceptar pide sesión en la página.
+const ALWAYS_OPEN = ["/auth/confirmar", "/api/cron/", "/terminos"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

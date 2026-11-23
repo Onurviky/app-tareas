@@ -54,6 +54,9 @@ export type Profile = {
   nombre: string;
   email: string;
   telefono: string | null;
+  /** Versión de los términos aceptada (migración 0012) y cuándo. */
+  terminos_version?: string | null;
+  terminos_aceptados_at?: string | null;
   rol: UserRole;
   encargado_id: string | null;
   activo: boolean;
@@ -125,6 +128,18 @@ export type StoredFile = {
   created_at: string;
   updated_at: string;
 };
+
+export type CompanyRegulation = {
+  company_id: string;
+  contenido_html: string;
+  pdf_path: string | null;
+  pdf_nombre: string | null;
+  version: number;
+  updated_by: string | null;
+  updated_at: string;
+};
+
+export type RegulationAcknowledgement = { company_id: string; user_id: string; version: number; confirmado_at: string };
 
 export type NotificationType =
   | "tarea_asignada"
@@ -269,6 +284,11 @@ export type Database = {
       >;
       task_attachments: Table<TaskAttachment, Pick<TaskAttachment, "task_id" | "file_id">>;
       template_attachments: Table<TemplateAttachment, Pick<TemplateAttachment, "template_id" | "file_id">>;
+      company_regulations: Table<
+        CompanyRegulation,
+        Pick<CompanyRegulation, "company_id"> & Partial<Pick<CompanyRegulation, "contenido_html" | "pdf_path" | "pdf_nombre">>
+      >;
+      regulation_acknowledgements: Table<RegulationAcknowledgement, never, never>;
       notifications: Table<AppNotification, never, Pick<AppNotification, "leida_at">>;
       notification_preferences: Table<
         NotificationPreferences,
@@ -312,6 +332,9 @@ export type Database = {
       };
       finish_notification_delivery: { Args: { p_id: number; p_estado: string; p_error?: string | null }; Returns: undefined };
       check_due_tasks: { Args: Record<string, never>; Returns: number };
+      accept_terms: { Args: { p_version: string }; Returns: string };
+      confirm_regulation: { Args: { p_company: string }; Returns: number };
+      pending_regulation: { Args: Record<string, never>; Returns: { company_id: string; version: number }[] };
     };
     Enums: {
       user_role: UserRole;

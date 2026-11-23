@@ -619,6 +619,31 @@ async function seedLibrary({ stations }) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Reglamento interno de ejemplo para la primera empresa (si no tiene).
+// ---------------------------------------------------------------------------
+async function seedRegulation() {
+  const { error: tblErr } = await supabase.from("company_regulations").select("company_id").limit(1);
+  if (tblErr) {
+    console.log("\nReglamento: se saltea (falta la migración 0012_terminos_reglamento.sql).");
+    return;
+  }
+  const { data: company } = await supabase.from("companies").select("id, nombre").eq("org_id", ORG_ID).eq("nombre", EMPRESAS[0].nombre).maybeSingle();
+  if (!company) return;
+  const { data: hay } = await supabase.from("company_regulations").select("company_id").eq("company_id", company.id).maybeSingle();
+  if (hay) {
+    console.log(`\nReglamento de ${company.nombre}: ya existe, no se crea.`);
+    return;
+  }
+  const html =
+    "<h2>Horarios</h2><p>El horario de trabajo es de <strong>8 a 17 h</strong>, con una hora de almuerzo. Las ausencias se avisan al encargado antes del inicio del turno.</p>" +
+    "<h2>Seguridad</h2><ul><li>Usar siempre los elementos de protección personal.</li><li>No bloquear salidas de emergencia ni matafuegos.</li><li>Informar cualquier accidente o incidente de inmediato.</li></ul>" +
+    "<h2>Uso de la app</h2><ol><li>Revisar las tareas asignadas al comenzar el día.</li><li>Entregar cada tarea con fotos que muestren el trabajo terminado.</li></ol>";
+  const { error } = await supabase.from("company_regulations").insert({ company_id: company.id, contenido_html: html });
+  if (error) throw new Error(`Reglamento: ${error.message}`);
+  console.log(`\nReglamento de ${company.nombre}: ✔ publicado (los empleados van a tener que confirmarlo)`);
+}
+
 try {
   const ids = await seedStructure();
   // Se muestra YA: si algo falla después, la contraseña no se pierde.
@@ -631,6 +656,7 @@ try {
   await seedTasks(ids);
   await seedSeries(ids);
   await seedLibrary(ids);
+  await seedRegulation();
   console.log("\nListo.");
 } catch (err) {
   console.error("✘ Error en el seed:", err.message ?? err);
