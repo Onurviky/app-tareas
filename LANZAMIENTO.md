@@ -18,7 +18,8 @@ No uses el proyecto de desarrollo: tiene usuarios demo y su región no se puede 
    - **Minimum password length: 10**.
 4. **Authentication → URL Configuration → Site URL**: la URL de la app (paso 3), p. ej. `https://tareas.tuempresa.com`.
 5. **SQL Editor**: ejecutá **en orden** los archivos de `supabase/migrations/`:
-   `0001_schema.sql` → `0002_security_fixes.sql` → `0003_entregas_y_revision.sql` → `0004_rendimiento.sql` → `0005_organizaciones.sql` → `0006_registro_y_codigos.sql` → `0007_recuperar_contrasena.sql` → `0008_empresas_estaciones.sql` → `0009_recurrencia.sql`.
+   `0001_schema.sql` → `0002_security_fixes.sql` → `0003_entregas_y_revision.sql` → `0004_rendimiento.sql` → `0005_organizaciones.sql` → `0006_registro_y_codigos.sql` → `0007_recuperar_contrasena.sql` → `0008_empresas_estaciones.sql` → `0009_recurrencia.sql` → `0010_adjuntos.sql`.
+   - **0010 (adjuntos y biblioteca)** crea el bucket privado `adjuntos` (20 MB por archivo). Se puede volver a correr sin problemas.
    - **0009 (tareas repetitivas)** programa con **pg_cron** un job cada 15 minutos que crea las repeticiones del día.
      Si al correrla aparece el aviso "pg_cron no está disponible", activá la extensión en
      **Database → Extensions → pg_cron** y volvé a correr la 0009. Para verificar el job:

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { UserX } from "lucide-react";
+import { loadAttachments } from "@/lib/attachments";
 import { requireStation } from "@/lib/estacion";
 import { createClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/kit/task-bits";
@@ -54,6 +55,12 @@ export default async function AsignarPage({
     editingSeries = data;
   }
 
+  const attachments = editing
+    ? await loadAttachments(supabase, { kind: "task", id: editing.id })
+    : editingSeries
+      ? await loadAttachments(supabase, { kind: "template", id: editingSeries.id })
+      : [];
+
   return (
     <div className="space-y-6">
       <div>
@@ -89,6 +96,8 @@ export default async function AsignarPage({
           editing={editing}
           editingSeries={editingSeries}
           startRepeating={repetir === "1"}
+          stationId={station.id}
+          initialAttachments={attachments.map(({ id, nombre, tipo, tamano }) => ({ id, nombre, tipo, tamano }))}
           groupByTeam={me.rol === "jefe"}
         />
       )}

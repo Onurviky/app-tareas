@@ -494,6 +494,131 @@ async function seedSeries({ stations }) {
   console.log(`\nRepeticiones generadas para hoy: ${n ?? 0}`);
 }
 
+// ---------------------------------------------------------------------------
+// Biblioteca de ejemplo por estación (carpetas + archivos) y algunos adjuntos.
+// Solo en estaciones que todavía no tienen archivos.
+// ---------------------------------------------------------------------------
+
+// PDF mínimo de una página con un texto, generado en memoria.
+function simplePdf(lines) {
+  const esc = (s) => s.replace(/[\\()]/g, (c) => "\\" + c).replace(/[^\x20-\x7e]/g, "?");
+  const text = lines.map((l, i) => `BT /F1 ${i === 0 ? 18 : 12} Tf 60 ${760 - i * 24} Td (${esc(l)}) Tj ET`).join("\n");
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${Buffer.byteLength(text)} >>\nstream\n${text}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets = [];
+  objs.forEach((o, i) => {
+    offsets.push(Buffer.byteLength(out));
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(out);
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
+const LIBRARY = [
+  {
+    carpeta: "Manuales",
+    nombre: "Manual de seguridad",
+    ext: "pdf",
+    mime: "application/pdf",
+    body: () =>
+      simplePdf([
+        "Manual de seguridad",
+        "1. Usar siempre los elementos de proteccion personal.",
+        "2. Revisar matafuegos: presion en zona verde y precinto sano.",
+        "3. Mantener libres las salidas de emergencia.",
+        "4. Ante un accidente, avisar al encargado de inmediato.",
+      ]),
+    adjuntarA: "Control de matafuegos",
+  },
+  {
+    carpeta: "Checklists",
+    nombre: "Checklist de apertura",
+    ext: "txt",
+    mime: "text/plain",
+    body: () =>
+      Buffer.from(
+        "CHECKLIST DE APERTURA\n\n[ ] Desactivar alarma\n[ ] Encender luces y equipos\n[ ] Revisar heladeras (temperatura)\n[ ] Limpiar mostrador\n[ ] Abrir caja con el cambio del día\n",
+      ),
+    adjuntarA: "Apertura y checklist del local",
+  },
+  {
+    carpeta: "Checklists",
+    nombre: "Procedimiento de limpieza",
+    ext: "txt",
+    mime: "text/plain",
+    body: () =>
+      Buffer.from(
+        "PROCEDIMIENTO DE LIMPIEZA\n\n1. Ventilar el ambiente.\n2. Barrer y retirar residuos.\n3. Lavar con detergente y enjuagar.\n4. Desinfectar con lavandina diluida (1 en 10).\n5. Reponer papel y jabón.\n",
+      ),
+    adjuntarA: "Limpieza de baños",
+  },
+];
+
+async function seedLibrary({ stations }) {
+  const { error: bucketErr } = await supabase.storage.getBucket("adjuntos");
+  if (bucketErr) {
+    console.log("\nBiblioteca: se saltea (falta la migración 0010_adjuntos.sql).");
+    return;
+  }
+  for (const st of stations) {
+    const { data: hay } = await supabase.from("files").select("id").eq("station_id", st.id).limit(1);
+    if (hay?.length) {
+      console.log(`\nBiblioteca de ${st.nombre}: ya tiene archivos, no se crean.`);
+      continue;
+    }
+    console.log(`\nBiblioteca de ${st.nombre}:`);
+    const folderIds = new Map();
+    for (const nombre of [...new Set(LIBRARY.map((x) => x.carpeta))]) {
+      const { data, error } = await supabase.from("file_folders").insert({ station_id: st.id, nombre }).select("id").single();
+      if (error) throw new Error(`Carpeta "${nombre}": ${error.message}`);
+      folderIds.set(nombre, data.id);
+    }
+    for (const item of LIBRARY) {
+      const path = `${st.id}/${randomUUID()}.${item.ext}`;
+      const { error: upErr } = await supabase.storage.from("adjuntos").upload(path, item.body(), { contentType: item.mime });
+      if (upErr) throw new Error(`No se pudo subir "${item.nombre}" (${upErr.message})`);
+      const { data: file, error } = await supabase
+        .from("files")
+        .insert({
+          station_id: st.id,
+          folder_id: folderIds.get(item.carpeta),
+          nombre: item.nombre,
+          storage_path: path,
+          tipo: item.mime,
+          tamano: 1,
+          subido_por: st.encargadoId,
+        })
+        .select("id")
+        .single();
+      if (error) throw new Error(`Archivo "${item.nombre}": ${error.message}`);
+
+      // Si en esta estación hay una serie con ese nombre, se adjunta a la serie y a sus repeticiones.
+      const { data: serie } = await supabase
+        .from("task_templates")
+        .select("id")
+        .eq("station_id", st.id)
+        .eq("titulo", item.adjuntarA)
+        .maybeSingle();
+      let detalle = "";
+      if (serie) {
+        await supabase.from("template_attachments").insert({ template_id: serie.id, file_id: file.id });
+        const { data: inst } = await supabase.from("tasks").select("id").eq("template_id", serie.id);
+        if (inst?.length) await supabase.from("task_attachments").insert(inst.map((t) => ({ task_id: t.id, file_id: file.id })));
+        detalle = ` · adjunto a «${item.adjuntarA}»`;
+      }
+      console.log(`  ✔ ${item.carpeta} / ${item.nombre}${detalle}`);
+    }
+  }
+}
+
 try {
   const ids = await seedStructure();
   // Se muestra YA: si algo falla después, la contraseña no se pierde.
@@ -505,6 +630,7 @@ try {
   }
   await seedTasks(ids);
   await seedSeries(ids);
+  await seedLibrary(ids);
   console.log("\nListo.");
 } catch (err) {
   console.error("✘ Error en el seed:", err.message ?? err);

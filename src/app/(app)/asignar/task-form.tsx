@@ -12,7 +12,9 @@ import type { Task, TaskFrequency, TaskPriority, TaskTemplate } from "@/lib/data
 import { describeRule, FREQUENCIES, formatDay, nextOccurrence, todayIn, WEEKDAYS } from "@/lib/recurrence";
 import { PRIORITIES, PRIORITY } from "@/lib/tasks";
 import { cn } from "@/lib/utils";
+import type { FileRef } from "@/lib/files";
 import { saveSeries, saveTask, type FieldErrors, type SeriesFieldErrors, type TaskInput } from "./actions";
+import { AttachmentsField } from "./attachments-field";
 
 export type Assignee = { id: string; nombre: string; equipo: string };
 
@@ -60,7 +62,12 @@ export function TaskForm({
   editingSeries = null,
   startRepeating = false,
   groupByTeam,
+  stationId,
+  initialAttachments = [],
 }: {
+  /** Estación activa: ahí se suben los adjuntos nuevos. */
+  stationId: string;
+  initialAttachments?: FileRef[];
   /** Abrir con "Repetir" ya marcado (desde Tareas repetitivas → Nueva). */
   startRepeating?: boolean;
   assignees: Assignee[];
@@ -86,6 +93,8 @@ export function TaskForm({
   const canRepeat = !editing;
   const [repeat, setRepeat] = useState(!!editingSeries || (startRepeating && !editing));
   const [rule, setRule] = useState<Rule>(() => initialRule(editingSeries));
+  const [attachments, setAttachments] = useState<FileRef[]>(initialAttachments);
+  const [uploading, setUploading] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<keyof TaskInput, boolean>>>({});
   const [serverErrors, setServerErrors] = useState<FieldErrors & SeriesFieldErrors>({});
   const [error, setError] = useState<string | null>(null);
@@ -137,8 +146,9 @@ export function TaskForm({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setTouched({ titulo: true, asignado_a: true, fecha_limite: true });
-    if (liveErrors.titulo || liveErrors.asignado_a || (repeat && ruleError)) return;
+    if (liveErrors.titulo || liveErrors.asignado_a || (repeat && ruleError) || uploading) return;
     setError(null);
+    const file_ids = attachments.map((f) => f.id);
     start(async () => {
       if (repeat) {
         const res = await saveSeries(
@@ -155,6 +165,7 @@ export function TaskForm({
             hora_limite: rule.hora_limite,
             fecha_inicio: rule.fecha_inicio,
             fecha_fin: rule.fecha_fin,
+            file_ids,
           },
           editingSeries?.id,
         );
@@ -170,7 +181,7 @@ export function TaskForm({
         router.push("/tareas/series");
         return;
       }
-      const res = await saveTask(form, editing?.id);
+      const res = await saveTask({ ...form, file_ids }, editing?.id);
       if (!res.ok) {
         setError(res.error);
         if ("fields" in res) setServerErrors(res.fields);
@@ -317,6 +328,13 @@ export function TaskForm({
             />
           )}
         </Field>
+      </div>
+
+      <div className="border-t border-line pt-5">
+        <AttachmentsField stationId={stationId} value={attachments} onChange={setAttachments} onBusyChange={setUploading} />
+        {repeat && attachments.length > 0 && (
+          <p className="mt-2 text-sm text-ink-soft">Cada repetición nueva lleva estos adjuntos.</p>
+        )}
       </div>
 
       {editing?.template_id && (
@@ -531,6 +549,7 @@ export function TaskForm({
           icon={base ? Save : repeat ? Repeat : Send}
           loading={pending}
           loadingText="Guardando…"
+          disabled={uploading}
         >
           {base ? "Guardar cambios" : repeat ? "Crear tarea repetitiva" : "Asignar tarea"}
         </Button>

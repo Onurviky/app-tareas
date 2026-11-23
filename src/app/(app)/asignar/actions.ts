@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentProfile } from "@/lib/auth";
+import { fileIdsSchema, syncAttachments } from "@/lib/attachments";
 import { friendlyError, type ActionResult } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,6 +24,8 @@ const taskSchema = z.object({
     .optional()
     .transform((v) => (v ? v : null)),
   asignado_a: z.uuid("Elegí a quién se la asignás."),
+  // Archivos adjuntos (subidos en el momento o elegidos de la biblioteca).
+  file_ids: fileIdsSchema,
 });
 
 export type TaskInput = z.input<typeof taskSchema>;
@@ -46,7 +49,8 @@ export async function saveTask(
 
   const parsed = taskSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Revisá los campos marcados.", fields: fieldErrors(parsed.error) };
-  const data = { ...parsed.data, fecha_limite: parsed.data.fecha_limite ? new Date(parsed.data.fecha_limite).toISOString() : null };
+  const { file_ids, ...rest } = parsed.data;
+  const data = { ...rest, fecha_limite: rest.fecha_limite ? new Date(rest.fecha_limite).toISOString() : null };
 
   const supabase = await createClient();
   if (editingId) {
@@ -54,9 +58,10 @@ export async function saveTask(
     const { data: row, error } = await supabase.from("tasks").update(data).eq("id", editingId).select("id").maybeSingle();
     if (error) return { ok: false, error: friendlyError(error) };
     if (!row) return { ok: false, error: "No encontramos la tarea o ya no es de tu equipo." };
+    const attErr = await syncAttachments(supabase, { kind: "task", id: row.id }, file_ids);
     revalidatePath("/tareas");
     revalidatePath(`/tareas/${editingId}`);
-    return { ok: true, data: { id: row.id }, message: "Guardaste los cambios." };
+    return { ok: true, data: { id: row.id }, message: attErr ? `Guardaste los cambios, pero: ${attErr}` : "Guardaste los cambios." };
   }
 
   // creado_por lo exige RLS = usuario actual; estado arranca en "pendiente".
@@ -66,8 +71,10 @@ export async function saveTask(
     .select("id")
     .single();
   if (error) return { ok: false, error: friendlyError(error) };
+  // La tarea ya existe: si fallan los adjuntos se avisa, pero no se vuelve a crear.
+  const attErr = await syncAttachments(supabase, { kind: "task", id: row.id }, file_ids);
   revalidatePath("/tareas");
-  return { ok: true, data: { id: row.id }, message: "Asignaste la tarea." };
+  return { ok: true, data: { id: row.id }, message: attErr ? `Asignaste la tarea, pero: ${attErr}` : "Asignaste la tarea." };
 }
 
 // ---------------------------------------------------------------------------
@@ -163,14 +170,19 @@ export async function saveSeries(
     id = row.id;
   }
 
+  // Adjuntos de la serie: se copian a cada repetición nueva. Van antes de
+  // generar, así la repetición de hoy ya los lleva.
+  const attErr = await syncAttachments(supabase, { kind: "template", id }, v.file_ids);
+
   // Si hoy le toca, la repetición aparece al instante (sin esperar al job).
   const { data: generadas } = await supabase.rpc("generate_template_now", { p_template: id });
 
   revalidatePath("/tareas");
   revalidatePath("/tareas/series");
+  const base = editingId ? "Guardaste los cambios de la serie." : "Creaste la tarea repetitiva.";
   return {
     ok: true,
     data: { id, generadas: generadas ?? 0 },
-    message: editingId ? "Guardaste los cambios de la serie." : "Creaste la tarea repetitiva.",
+    message: attErr ? `${base} Pero: ${attErr}` : base,
   };
 }

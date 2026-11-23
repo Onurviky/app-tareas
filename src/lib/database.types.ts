@@ -103,6 +103,32 @@ export type TaskTemplate = {
   updated_at: string;
 };
 
+export type FileFolder = {
+  id: string;
+  station_id: string;
+  parent_id: string | null;
+  nombre: string;
+  creado_por: string | null;
+  created_at: string;
+};
+
+export type StoredFile = {
+  id: string;
+  station_id: string;
+  folder_id: string | null;
+  nombre: string;
+  storage_path: string;
+  tipo: string; // MIME
+  tamano: number; // bytes
+  subido_por: string | null;
+  en_biblioteca: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TaskAttachment = { task_id: string; file_id: string; agregado_por: string | null; created_at: string };
+export type TemplateAttachment = { template_id: string; file_id: string; created_at: string };
+
 export type TaskSubmission = {
   id: string;
   task_id: string;
@@ -205,6 +231,14 @@ export type Database = {
             >
           >
       >;
+      file_folders: Table<FileFolder, Pick<FileFolder, "station_id" | "nombre"> & Partial<Pick<FileFolder, "parent_id">>>;
+      files: Table<
+        StoredFile,
+        Pick<StoredFile, "station_id" | "nombre" | "storage_path" | "tipo" | "tamano"> &
+          Partial<Pick<StoredFile, "folder_id" | "en_biblioteca">>
+      >;
+      task_attachments: Table<TaskAttachment, Pick<TaskAttachment, "task_id" | "file_id">>;
+      template_attachments: Table<TemplateAttachment, Pick<TemplateAttachment, "template_id" | "file_id">>;
       task_submissions: Table<TaskSubmission>;
       submission_photos: Table<SubmissionPhoto>;
       task_reviews: Table<TaskReview>;
@@ -226,6 +260,7 @@ export type Database = {
       generate_template_now: { Args: { p_template: string }; Returns: number };
       delete_task_template: { Args: { p_template: string }; Returns: number };
       generate_recurring_tasks: { Args: Record<string, never>; Returns: number };
+      delete_file: { Args: { p_file: string }; Returns: string | null };
     };
     Enums: {
       user_role: UserRole;

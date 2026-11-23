@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Building2, ClipboardPlus, CircleHelp, ListChecks, LogOut, Users } from "lucide-react";
+import { Building2, ClipboardPlus, CircleHelp, Library, ListChecks, LogOut, Users } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { Modal } from "@/components/kit/modal";
 import { Logo } from "@/components/layout/logo";
@@ -19,6 +19,7 @@ type NavItem = { href: string; label: string; icon: typeof ListChecks; key: stri
 const NAV: NavItem[] = [
   { href: "/tareas", label: "Tareas", icon: ListChecks, key: "t", roles: ["jefe", "encargado", "empleado"] },
   { href: "/asignar", label: "Asignar", icon: ClipboardPlus, key: "a", roles: ["jefe", "encargado"] },
+  { href: "/biblioteca", label: "Biblioteca", icon: Library, key: "b", roles: ["jefe", "encargado"] },
   { href: "/personas", label: "Personas", icon: Users, key: "p", roles: ["jefe"] },
   { href: "/empresas", label: "Empresas", icon: Building2, key: "e", roles: ["jefe"] },
 ];
@@ -86,9 +87,9 @@ export function AppShell({
             </span>
           </Link>
 
-          {/* En pantallas anchas el selector del dueño va en la misma línea. */}
+          {/* En pantallas muy anchas el selector del dueño va en la misma línea. */}
           {empresas && (
-            <div className="hidden xl:block">
+            <div className="hidden 2xl:block">
               <StationSwitcher estacion={estacion} empresas={empresas} />
             </div>
           )}
@@ -152,7 +153,7 @@ export function AppShell({
         </div>
         {/* Pantallas más chicas: el selector del dueño va en una fila compacta, siempre visible. */}
         {empresas && (
-          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 pb-2 sm:px-6 xl:hidden">
+          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 pb-2 sm:px-6 2xl:hidden">
             <span className="hidden text-xs text-ink-soft sm:inline">Trabajando en</span>
             <StationSwitcher estacion={estacion} empresas={empresas} />
           </div>
