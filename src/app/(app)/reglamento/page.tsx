@@ -7,7 +7,7 @@ import { formatDateTime } from "@/lib/tasks";
 import { Alert } from "@/components/kit/field";
 import { EmptyState } from "@/components/kit/task-bits";
 import { ConfirmRegulation } from "./confirm-regulation";
-import { RegulationEditor } from "./regulation-editor";
+import { RegulationEditorLoader as RegulationEditor } from "./editor-loader";
 
 export const metadata: Metadata = { title: "Reglamento" };
 
