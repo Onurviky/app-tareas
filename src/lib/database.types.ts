@@ -126,6 +126,36 @@ export type StoredFile = {
   updated_at: string;
 };
 
+export type NotificationType =
+  | "tarea_asignada"
+  | "tarea_creada"
+  | "tarea_reasignada"
+  | "entrega_para_revisar"
+  | "entrega_aprobada"
+  | "entrega_rechazada"
+  | "tarea_por_vencer"
+  | "tarea_vencida";
+
+export type AppNotification = {
+  id: string;
+  user_id: string;
+  station_id: string | null;
+  task_id: string | null;
+  tipo: NotificationType;
+  titulo: string;
+  cuerpo: string;
+  leida_at: string | null;
+  created_at: string;
+};
+
+export type NotificationPreferences = {
+  user_id: string;
+  email: boolean;
+  push: boolean;
+  whatsapp: boolean;
+  updated_at: string;
+};
+
 export type TaskAttachment = { task_id: string; file_id: string; agregado_por: string | null; created_at: string };
 export type TemplateAttachment = { template_id: string; file_id: string; created_at: string };
 
@@ -239,6 +269,11 @@ export type Database = {
       >;
       task_attachments: Table<TaskAttachment, Pick<TaskAttachment, "task_id" | "file_id">>;
       template_attachments: Table<TemplateAttachment, Pick<TemplateAttachment, "template_id" | "file_id">>;
+      notifications: Table<AppNotification, never, Pick<AppNotification, "leida_at">>;
+      notification_preferences: Table<
+        NotificationPreferences,
+        Pick<NotificationPreferences, "user_id"> & Partial<Pick<NotificationPreferences, "email" | "push" | "whatsapp">>
+      >;
       task_submissions: Table<TaskSubmission>;
       submission_photos: Table<SubmissionPhoto>;
       task_reviews: Table<TaskReview>;
@@ -261,6 +296,22 @@ export type Database = {
       delete_task_template: { Args: { p_template: string }; Returns: number };
       generate_recurring_tasks: { Args: Record<string, never>; Returns: number };
       delete_file: { Args: { p_file: string }; Returns: string | null };
+      claim_notification_deliveries: {
+        Args: { p_canal: string; p_limit?: number };
+        Returns: {
+          delivery_id: number;
+          intentos: number;
+          email: string | null;
+          nombre: string | null;
+          telefono: string | null;
+          tipo: string;
+          titulo: string;
+          cuerpo: string;
+          task_id: string | null;
+        }[];
+      };
+      finish_notification_delivery: { Args: { p_id: number; p_estado: string; p_error?: string | null }; Returns: undefined };
+      check_due_tasks: { Args: Record<string, never>; Returns: number };
     };
     Enums: {
       user_role: UserRole;

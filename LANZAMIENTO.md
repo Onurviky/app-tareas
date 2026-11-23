@@ -20,6 +20,13 @@ No uses el proyecto de desarrollo: tiene usuarios demo y su región no se puede 
 5. **SQL Editor**: ejecutá **en orden** los archivos de `supabase/migrations/`:
    `0001_schema.sql` → `0002_security_fixes.sql` → `0003_entregas_y_revision.sql` → `0004_rendimiento.sql` → `0005_organizaciones.sql` → `0006_registro_y_codigos.sql` → `0007_recuperar_contrasena.sql` → `0008_empresas_estaciones.sql` → `0009_recurrencia.sql` → `0010_adjuntos.sql`.
    - **0010 (adjuntos y biblioteca)** crea el bucket privado `adjuntos` (20 MB por archivo). Se puede volver a correr sin problemas.
+   - **0011 (notificaciones)** necesita las extensiones **pg_cron** y **pg_net** (Database → Extensions). Después del
+     deploy, para que los emails salgan solos, corré una vez en el SQL Editor (con tu URL y el mismo `CRON_SECRET`
+     que cargaste en Vercel):
+     ```sql
+     select public.configure_notifications('https://tareas.tuempresa.com/api/cron/notificaciones', 'TU_CRON_SECRET');
+     ```
+     Los emails usan Resend (paso 3b). Sin Resend, los avisos igual aparecen en la campanita de la app.
    - **0009 (tareas repetitivas)** programa con **pg_cron** un job cada 15 minutos que crea las repeticiones del día.
      Si al correrla aparece el aviso "pg_cron no está disponible", activá la extensión en
      **Database → Extensions → pg_cron** y volvé a correr la 0009. Para verificar el job:

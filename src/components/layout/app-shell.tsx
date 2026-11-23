@@ -8,6 +8,7 @@ import { Building2, ClipboardPlus, CircleHelp, Library, ListChecks, LogOut, User
 import { logout } from "@/app/login/actions";
 import { Modal } from "@/components/kit/modal";
 import { Logo } from "@/components/layout/logo";
+import { NotificationBell, type BellItem } from "@/components/layout/notification-bell";
 import { StationSwitcher } from "@/components/layout/station-switcher";
 import type { UserRole } from "@/lib/database.types";
 import type { ActiveStation, CompanyWithStations } from "@/lib/estacion";
@@ -30,13 +31,18 @@ function isTyping(el: EventTarget | null) {
 }
 
 export function AppShell({
+  userId,
   nombre,
   rol,
   orgNombre,
   estacion,
   empresas,
+  avisos,
   children,
 }: {
+  userId: string;
+  /** Campanita: últimos avisos y cantidad sin leer. */
+  avisos: { items: BellItem[]; unread: number };
   nombre: string;
   rol: UserRole;
   orgNombre: string | null;
@@ -121,6 +127,7 @@ export function AppShell({
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
+            <NotificationBell userId={userId} unread={avisos.unread} items={avisos.items} />
             <button
               type="button"
               onClick={() => setHelpOpen(true)}

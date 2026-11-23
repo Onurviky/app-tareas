@@ -4,8 +4,9 @@ import type { Database } from "@/lib/database.types";
 
 // Páginas para quien todavía no tiene sesión (login, registro y recuperación).
 const PUBLIC_PATHS = ["/login", "/registro", "/unirme", "/recuperar"];
-// Links de los emails: funcionan con o sin sesión abierta.
-const ALWAYS_OPEN = ["/auth/confirmar"];
+// Links de los emails: funcionan con o sin sesión abierta. El envío de avisos
+// (/api/cron) se autentica con CRON_SECRET, no con sesión.
+const ALWAYS_OPEN = ["/auth/confirmar", "/api/cron/"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
