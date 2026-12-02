@@ -38,7 +38,14 @@ npm run seed     # 1 jefe, 2 encargados, 6 empleados y 15 tareas (requiere SEED_
 npm run dev      # http://localhost:3000
 ```
 
-Usuarios de prueba: `jefe@demo.com`, `encargado1@demo.com` (equipo: empleado1-3), `encargado2@demo.com` (equipo: empleado4-6) y `empleado1@demo.com` … `empleado6@demo.com`.
+Usuarios de prueba: `jefe@demo.com` (dueño de **Logística Norte** y **Servicios Sur**, con 2 estaciones cada una) y, por estación, un encargado con 2 empleados:
+
+| Estación | Encargado | Empleados |
+|---|---|---|
+| Logística Norte › Planta Norte | `encargado1@demo.com` | `empleado1`, `empleado2` |
+| Logística Norte › Depósito Central | `encargado2@demo.com` | `empleado3`, `empleado4` |
+| Servicios Sur › Sucursal Mar del Plata | `encargado3@demo.com` | `empleado5`, `empleado6` |
+| Servicios Sur › Base Costa | `encargado4@demo.com` | `empleado7`, `empleado8` |
 La contraseña la imprime el seed **una sola vez** (al azar, o la de `SEED_PASSWORD`). Para cambiarla: `npm run seed -- --reset-passwords`.
 
 > El seed es solo para proyectos de desarrollo. Antes de cargar datos reales o desplegar, borrá los usuarios `@demo.com`.
@@ -46,9 +53,13 @@ La contraseña la imprime el seed **una sola vez** (al azar, o la de `SEED_PASSW
 ## Administración de empresas
 
 ```bash
-npm run empresa:crear -- --nombre "Empresa" --slug empresa --jefe-nombre "Nombre" --jefe-email jefe@empresa.com
-npm run personas:importar -- --empresa empresa --archivo privado/personal.csv [--probar]
+npm run empresa:crear -- --nombre "Empresa" --slug empresa --jefe-nombre "Nombre" --jefe-email jefe@empresa.com [--estacion "Sucursal Centro"]
+npm run personas:importar -- --empresa empresa --archivo privado/personal.csv [--estacion "Sucursal Centro"] [--probar]
 ```
+
+Jerarquía: **cuenta** (organización, se puede suspender) → **empresas** → **estaciones**. El jefe es el dueño: ve todas
+sus empresas y estaciones y elige en cuál trabajar desde el selector del header. Encargados y empleados pertenecen a
+una sola estación y entran directo a ella. Cada estación tiene su propio código para sumarse.
 
 Plantilla de planilla: `scripts/plantilla-personas.csv`. Las credenciales generadas quedan en `privado/` (ignorado por git).
 

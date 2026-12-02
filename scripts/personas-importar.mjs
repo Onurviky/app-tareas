@@ -7,8 +7,12 @@
 // Plantilla de ejemplo: scripts/plantilla-personas.csv
 //
 // Uso:
-//   npm run personas:importar -- --empresa transportes-sur --archivo privado/personal.csv
+//   npm run personas:importar -- --empresa transportes-sur --archivo privado/personal.csv [--estacion "Sucursal Centro"]
 //   (agregá --probar para revisar la planilla sin crear nada)
+//
+// Encargados y empleados quedan en la estación indicada con --estacion (nombre de la
+// estación, o "Empresa › Estación" si se repite). Si la cuenta tiene una sola, no hace falta.
+// Para varias estaciones, corré una planilla por estación.
 //
 // Producción: node --env-file=.env.produccion scripts/personas-importar.mjs --empresa ... --archivo ...
 //
@@ -16,7 +20,7 @@
 // - Las credenciales se guardan en privado/ (ignorado por git), nunca en el repo.
 // - Si un email ya existe, esa fila se saltea: nunca se modifica ni asciende una cuenta existente.
 import { readFileSync } from "node:fs";
-import { EMAIL_RE, ROLES, adminClient, args, createAccount, fail, parseCsv, saveCredentials } from "./lib/admin.mjs";
+import { EMAIL_RE, ROLES, adminClient, args, createAccount, fail, findStation, parseCsv, saveCredentials } from "./lib/admin.mjs";
 
 const a = args();
 const slug = typeof a.empresa === "string" ? a.empresa.trim().toLowerCase() : "";
@@ -54,19 +58,27 @@ const { data: org } = await supabase.from("organizations").select("id, nombre, a
 if (!org) fail(`No existe la empresa "${slug}". Creala primero con npm run empresa:crear.`);
 if (!org.activo) fail(`La empresa "${org.nombre}" está suspendida.`);
 
-// Encargados ya existentes en la empresa (para empleados que referencian a alguien de antes)
-const { data: existentes } = await supabase.from("profiles").select("id, email, rol, org_id").eq("org_id", org.id);
+const station = filas.some((f) => f.rol !== "jefe")
+  ? await findStation(supabase, org.id, typeof a.estacion === "string" ? a.estacion : null)
+  : null;
+
+// Encargados ya existentes en la estación (para empleados que referencian a alguien de antes)
+const { data: existentes } = station
+  ? await supabase.from("profiles").select("id, email, rol, org_id").eq("org_id", org.id).eq("station_id", station.id)
+  : { data: [] };
 const encargadoPorEmail = new Map((existentes ?? []).filter((p) => p.rol === "encargado").map((p) => [p.email, p.id]));
 const planillaEncargados = new Set(filas.filter((f) => f.rol === "encargado").map((f) => f.email));
 for (const f of filas) {
   if (f.rol === "empleado" && f.encargado_email && !planillaEncargados.has(f.encargado_email) && !encargadoPorEmail.has(f.encargado_email)) {
-    errores.push(`Línea ${f._linea}: el encargado ${f.encargado_email} no está en la planilla ni en la empresa.`);
+    errores.push(`Línea ${f._linea}: el encargado ${f.encargado_email} no está en la planilla ni en la estación.`);
   }
 }
 if (errores.length) fail("Revisá la planilla:\n  " + errores.join("\n  "));
 
 const resumen = ROLES.map((r) => `${filas.filter((f) => f.rol === r).length} ${r}s`).join(", ");
-console.log(`Empresa: ${org.nombre} · ${filas.length} personas (${resumen})`);
+console.log(
+  `Empresa: ${org.nombre}${station ? ` · estación ${station.empresa} › ${station.nombre}` : ""} · ${filas.length} personas (${resumen})`,
+);
 if (probar) {
   console.log("\n✔ La planilla está bien. No se creó nada (--probar).");
   process.exit(0);
@@ -78,7 +90,14 @@ const salteadas = [];
 for (const rol of ["jefe", "encargado", "empleado"]) {
   for (const f of filas.filter((x) => x.rol === rol)) {
     const encargadoId = rol === "empleado" && f.encargado_email ? encargadoPorEmail.get(f.encargado_email) ?? null : null;
-    const r = await createAccount(supabase, { nombre: f.nombre, email: f.email, rol, orgId: org.id, encargadoId });
+    const r = await createAccount(supabase, {
+      nombre: f.nombre,
+      email: f.email,
+      rol,
+      orgId: org.id,
+      stationId: station?.id ?? null,
+      encargadoId,
+    });
     if (!r.ok) {
       salteadas.push(`${f.email}: ${r.reason}`);
       console.log(`  · ${f.email} — salteada (${r.reason})`);

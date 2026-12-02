@@ -18,9 +18,30 @@ No uses el proyecto de desarrollo: tiene usuarios demo y su región no se puede 
    - **Minimum password length: 10**.
 4. **Authentication → URL Configuration → Site URL**: la URL de la app (paso 3), p. ej. `https://tareas.tuempresa.com`.
 5. **SQL Editor**: ejecutá **en orden** los archivos de `supabase/migrations/`:
-   `0001_schema.sql` → `0002_security_fixes.sql` → `0003_entregas_y_revision.sql` → `0004_rendimiento.sql` → `0005_organizaciones.sql` → `0006_registro_y_codigos.sql` → `0007_recuperar_contrasena.sql`.
-6. La migración 0005 crea una empresa "Demo" vacía. En producción, borrala:
+   `0001_schema.sql` → `0002_security_fixes.sql` → `0003_entregas_y_revision.sql` → `0004_rendimiento.sql` → `0005_organizaciones.sql` → `0006_registro_y_codigos.sql` → `0007_recuperar_contrasena.sql` → `0008_empresas_estaciones.sql` → `0009_recurrencia.sql` → `0010_adjuntos.sql`.
+   - **0010 (adjuntos y biblioteca)** crea el bucket privado `adjuntos` (20 MB por archivo). Se puede volver a correr sin problemas.
+   - **0011 (notificaciones)** necesita las extensiones **pg_cron** y **pg_net** (Database → Extensions). Después del
+     deploy, para que los emails salgan solos, corré una vez en el SQL Editor (con tu URL y el mismo `CRON_SECRET`
+     que cargaste en Vercel):
+     ```sql
+     select public.configure_notifications('https://tareas.tuempresa.com/api/cron/notificaciones', 'TU_CRON_SECRET');
+     ```
+     Los emails usan Resend (paso 3b). Sin Resend, los avisos igual aparecen en la campanita de la app.
+   - **0012 (términos y reglamento)** crea el bucket privado `reglamentos`. Después de correrla, todos tienen que
+     aceptar los términos al próximo ingreso. El texto está en `src/components/legal/terms-content.tsx` (es un
+     modelo: hacelo revisar por un abogado). Para publicar una versión nueva, cambiá el texto y `TERMS_VERSION`
+     en `src/lib/legal.ts`.
+   - **0009 (tareas repetitivas)** programa con **pg_cron** un job cada 15 minutos que crea las repeticiones del día.
+     Si al correrla aparece el aviso "pg_cron no está disponible", activá la extensión en
+     **Database → Extensions → pg_cron** y volvé a correr la 0009. Para verificar el job:
+     `select jobname, schedule from cron.job;` (tiene que aparecer `generar-tareas-recurrentes`).
+   - **Proyecto que ya estaba en uso:** corré solo `0008`. Pasa todo lo actual a una empresa (con el nombre de la
+     cuenta) y una "Estación principal"; los códigos para sumarse que ya repartiste siguen sirviendo. Desplegá el
+     código nuevo justo después (la app vieja no funciona con la 0008).
+6. La migración 0005 crea una empresa "Demo" vacía (y la 0008 le agrega su estación). En producción, borrala:
    ```sql
+   delete from public.stations  where company_id in (select c.id from public.companies c join public.organizations o on o.id = c.org_id where o.slug = 'demo');
+   delete from public.companies where org_id in (select id from public.organizations where slug = 'demo');
    delete from public.organizations where slug = 'demo';
    ```
 7. **Project Settings → API Keys**: anotá la URL, la *publishable key* y la *secret key*.

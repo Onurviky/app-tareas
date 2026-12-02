@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CalendarClock, MapPin, UserRound } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarClock, MapPin, Paperclip, Repeat, UserRound } from "lucide-react";
+import { DownloadButton, FileIcon } from "@/components/kit/file-bits";
+import { fileMeta } from "@/lib/files";
+import { loadAttachments } from "@/lib/attachments";
+import { describeRule, formatDay } from "@/lib/recurrence";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { OverdueBadge, PriorityLabel, StatusBadge } from "@/components/kit/task-bits";
@@ -55,6 +59,14 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       : null,
   }));
 
+  // Serie a la que pertenece (los empleados no ven las series: solo el aviso) y adjuntos.
+  const [{ data: serie }, adjuntos] = await Promise.all([
+    task.template_id && profile.rol !== "empleado"
+      ? supabase.from("task_templates").select("*").eq("id", task.template_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    loadAttachments(supabase, { kind: "task", id: task.id }),
+  ]);
+
   const latest = submissions[0] ?? null;
   const lastRejection = task.estado === "rechazada" ? latest?.review : null;
   const isManager = profile.rol !== "empleado";
@@ -82,6 +94,22 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge estado={task.estado} />
           {isOverdue(task) && <OverdueBadge />}
+          {task.template_id && (
+            <span className="inline-flex items-center gap-1.5 text-sm text-ink-soft">
+              <Repeat className="size-4" aria-hidden />
+              {serie ? (
+                <>
+                  {describeRule(serie)}
+                  {task.fecha_ocurrencia && ` · repetición del ${formatDay(task.fecha_ocurrencia)}`} ·{" "}
+                  <Link href={`/asignar?serie=${serie.id}`} className="font-medium text-accent-text underline underline-offset-4">
+                    Ver serie
+                  </Link>
+                </>
+              ) : (
+                "Tarea que se repite"
+              )}
+            </span>
+          )}
         </div>
         <h1 className="display">{task.titulo}</h1>
         <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-muted">
@@ -119,6 +147,27 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             {canReview ? "Lo que se pidió" : "Descripción"}
           </h2>
           <p className="whitespace-pre-line text-ink">{task.descripcion || "Sin descripción."}</p>
+
+          {adjuntos.length > 0 && (
+            <div className="space-y-2 pt-4">
+              <h3 className="eyebrow flex items-center gap-2">
+                <Paperclip className="size-4" aria-hidden />
+                Adjuntos ({adjuntos.length})
+              </h3>
+              <ul className="divide-y divide-line rounded-card glass">
+                {adjuntos.map((f) => (
+                  <li key={f.id} className="flex items-center gap-3 p-3">
+                    <FileIcon tipo={f.tipo} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-ink">{f.nombre}</p>
+                      <p className="text-xs text-ink-soft">{fileMeta(f)}</p>
+                    </div>
+                    <DownloadButton fileId={f.id} nombre={f.nombre} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
 
         {canReview && latest && (

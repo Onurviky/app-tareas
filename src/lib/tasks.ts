@@ -58,7 +58,8 @@ export function formatDeadline(iso: string | null) {
   const d = new Date(iso);
   const today = new Date();
   const fmtDay = (x: Date) => x.toLocaleDateString("es-AR", { timeZone: TZ });
-  const time = d.toLocaleTimeString("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+  // 24 h siempre: Node y algunos navegadores usan "p. m." por defecto para es-AR.
+  const time = d.toLocaleTimeString("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const tomorrow = new Date(today.getTime() + 86_400_000);
   const yesterday = new Date(today.getTime() - 86_400_000);
   if (fmtDay(d) === fmtDay(today)) return `Hoy ${time}`;
@@ -74,6 +75,7 @@ export function formatDateTime(iso: string) {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   });
 }
 

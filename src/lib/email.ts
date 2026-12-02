@@ -80,3 +80,19 @@ export async function enviarRecuperacion(to: string, link: string) {
     }),
   );
 }
+
+/** Aviso de la app (tarea asignada, por vencer, para revisar…) con link directo a la tarea. */
+export async function enviarAviso(to: string, aviso: { nombre: string; titulo: string; cuerpo: string; link: string }) {
+  await enviar(
+    to,
+    aviso.titulo,
+    plantilla({
+      titulo: aviso.titulo,
+      saludo: `Hola ${aviso.nombre}:`,
+      cuerpo: aviso.cuerpo || "Tenés una novedad en Tareas.",
+      boton: "Ver la tarea",
+      link: aviso.link,
+      pie: "Podés dejar de recibir estos correos desde Notificaciones, en la app. Los avisos siguen apareciendo en la campanita.",
+    }),
+  );
+}

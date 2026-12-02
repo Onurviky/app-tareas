@@ -11,8 +11,18 @@ function formatear(c: string) {
   return `${c.slice(0, 4)}-${c.slice(4)}`;
 }
 
-/** Tarjeta del jefe: el código con el que su personal se suma solo. */
-export function CodigoCard({ codigo: inicial, activo: activoInicial, bienvenida }: { codigo: string; activo: boolean; bienvenida: boolean }) {
+/** Tarjeta del jefe: el código con el que el personal de la estación se suma solo. */
+export function CodigoCard({
+  codigo: inicial,
+  activo: activoInicial,
+  estacion,
+  bienvenida,
+}: {
+  codigo: string;
+  activo: boolean;
+  estacion: string;
+  bienvenida: boolean;
+}) {
   const toast = useToast();
   const [codigo, setCodigo] = useState(inicial);
   const [activo, setActivo] = useState(activoInicial);
@@ -41,11 +51,12 @@ export function CodigoCard({ codigo: inicial, activo: activoInicial, bienvenida 
         <div className="space-y-1">
           <h2 id="codigo-titulo" className="eyebrow flex items-center gap-2">
             <KeyRound className="size-5" aria-hidden />
-            Código para sumarse
+            Código para sumarse a {estacion}
           </h2>
           <p className="max-w-md text-sm text-ink-soft">
             Quien lo tenga puede crear su cuenta en <strong className="text-ink">Sumarme con código</strong> y entra como
-            empleado, sin equipo. Después le asignás su encargado acá abajo.
+            empleado de <strong className="text-ink">{estacion}</strong>, sin equipo. Cada estación tiene su propio código.
+            Después le asignás su encargado acá abajo.
           </p>
         </div>
         <label className="inline-flex h-11 cursor-pointer items-center gap-3 text-sm font-medium">
